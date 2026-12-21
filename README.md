@@ -2,7 +2,7 @@
 
 用一台 Android 10+ 手机当“附近设备”，对停在“附近恢复 / 两台设备靠近”界面的**自有** iPhone / iPad 复现 Nearby Recovery EACS 研究路径：扫描广播、BLE L2CAP 直连、Pair-Setup、读取并校验 BasicConfig，最后在你明确确认后发送**唯一一次** `NeRDCommandEACS`。
 
-当前版本 `0.1.0-experimental`，包名 `com.papermo.nearbyerase`。GitHub 仓库：<https://github.com/PaperM0/nearby-erase>。
+当前版本 `0.1.0-experimental`，包名 `com.papermo.nearbyerase`。GitHub 仓库：<https://github.com/PaperM0/nearby-erase>；预发布 Release：<https://github.com/PaperM0/nearby-erase/releases/tag/v0.1.0-experimental>（私有仓库，需登录有权限的账号）。
 
 > 本文里“上游”指本项目参考的三个公开仓库：`dreampiggy/nearby-recovery-eacs`、`rhcp011235/erase-tool`、`MchinaMd57764/version-safe-erase`；“本工程”指这个 Android 项目。上游实机结果和本工程验证是两回事，下面分开写。
 
@@ -116,7 +116,7 @@
 
 ### 安装 APK
 
-这次直接交付的构建产物在项目根目录 `nearby-erase-android/dist/`：
+本次 `v0.1.0-experimental` 已发布到 GitHub Releases（私有仓库，需登录有权限的账号）：<https://github.com/PaperM0/nearby-erase/releases/tag/v0.1.0-experimental>。Release 资产和项目根目录 `nearby-erase-android/dist/` 下是同一批文件：
 
 | 文件 | 说明 |
 | --- | --- |
@@ -144,7 +144,7 @@ Get-Content dist\SHA256SUMS.txt
 说明：
 
 - 两个 APK 都使用**本机 debug 证书**签名（release 版也复用了 debug 签名），仅供个人 sideload；不要把它们当正式发布包公开分发。要正式分发，请换成你自己的 keystore，并相应修改 `app/build.gradle.kts` 里 release 的签名配置。
-- 构建产物在 `app/build/` 下，已被 `.gitignore` 忽略；仓库里没有发布页。源码构建方式见下文“构建”。
+- 构建产物在 `app/build/` 下，已被 `.gitignore` 忽略；本次版本已上传到 GitHub Releases 并保留在 `dist/`。源码构建方式见下文“构建”。
 - 装之前确认 APK 来源是你自己构建的产物；不要用来路不明的二次打包版本碰自己的设备。
 - 当前构建**没有在 Android 真机或模拟器上启动过**：没有连接过真实 iPhone / iPad，也没有做过 UI 真机冒烟测试。离线验证见“当前验证边界”与 `docs/PROTOCOL.md`。
 
@@ -291,7 +291,7 @@ app/build/outputs/apk/release/app-release.apk
 
 - 默认产出的是 debug 签名 APK，只能个人 sideload。
 - `app/build.gradle.kts` 里 release 构建目前也复用了 debug 签名；正式分发前请换自己的 keystore，并修改 release 的 `signingConfig`。
-- 仓库没有发布页；`dist/` 里是本地构建、用 debug 证书签名的交付包（见“安装”），不是正式发布包；不要公开分发这些 debug 签名产物。
+- 本次 `v0.1.0-experimental` 已发布到 GitHub Releases（附 APK 与源码包）；`dist/` 里是同一批本地构建、用 debug 证书签名的交付包（见“安装”），不是正式商店发布包；不要公开分发这些 debug 签名产物。
 - APK 构建于 2026-12-21 14:17（含 §9.6 后追加的 N-4 token 校验）；release APK 84,970 字节，debug APK 172,582 字节；源码包大小以 `dist/` 实际文件为准。如果你要验证“审查后修复”的代码，请以 `dist/SHA256SUMS.txt` 和实际构建时间为准，或直接按本仓库源码重新构建。
 
 离线协议自测（不需要蓝牙或设备）：
