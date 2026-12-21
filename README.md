@@ -2,7 +2,9 @@
 
 用一台 Android 10+ 手机当“附近设备”，对停在“附近恢复 / 两台设备靠近”界面的**自有** iPhone / iPad 复现 Nearby Recovery EACS 研究路径：扫描广播、BLE L2CAP 直连、Pair-Setup、读取并校验 BasicConfig，最后在你明确确认后发送**唯一一次** `NeRDCommandEACS`。
 
-当前版本 `0.1.0-experimental`，包名 `com.papermo.nearbyerase`。GitHub 仓库：<https://github.com/PaperM0/nearby-erase>；预发布 Release：<https://github.com/PaperM0/nearby-erase/releases/tag/v0.1.0-experimental>（私有仓库，需登录有权限的账号）。
+当前版本 `0.1.0-experimental`，包名 `com.papermo.nearbyerase`。GitHub 仓库：<https://github.com/PaperM0/nearby-erase>；预发布 Release：<https://github.com/PaperM0/nearby-erase/releases/tag/v0.1.0-experimental>。
+
+**欢迎 fork、开 issue、提 PR！** 尤其是真实设备测试报告（脱敏的）、协议证据、安全审查和兼容性反馈；详见 [CONTRIBUTING.md](CONTRIBUTING.md)。本工程自己的代码与文档采用 **MIT License**（见 [LICENSE](LICENSE)）。
 
 > 本文里“上游”指本项目参考的三个公开仓库：`dreampiggy/nearby-recovery-eacs`、`rhcp011235/erase-tool`、`MchinaMd57764/version-safe-erase`；“本工程”指这个 Android 项目。上游实机结果和本工程验证是两回事，下面分开写。
 
@@ -116,7 +118,7 @@
 
 ### 安装 APK
 
-本次 `v0.1.0-experimental` 已发布到 GitHub Releases（私有仓库，需登录有权限的账号）：<https://github.com/PaperM0/nearby-erase/releases/tag/v0.1.0-experimental>。Release 资产和项目根目录 `nearby-erase-android/dist/` 下是同一批文件：
+本次 `v0.1.0-experimental` 已发布到 GitHub Releases：<https://github.com/PaperM0/nearby-erase/releases/tag/v0.1.0-experimental>。Release 资产和项目根目录 `nearby-erase-android/dist/` 下是同一批文件：
 
 | 文件 | 说明 |
 | --- | --- |
@@ -326,6 +328,8 @@ docs/PROTOCOL.md               协议细节、证据分级、离线测试覆盖�
 docs/MACBOOK-2014.md           2014 MacBook Air 的兼容性结论
 docs/independent-review.md     独立静态复核（14:05 快照 + 修复后复核）与 F-1～F-10、N-1～N-6、T-1～T-9
 dist/                          交付 APK、源码包与 SHA256SUMS（debug 证书签名）
+CONTRIBUTING.md                参与贡献 / Fork & PR 指南
+LICENSE                        MIT License（本工程代码与文档）
 ```
 
 - 协议实现全部是 Java：加密用 Android 自带的 JCA（SHA-512、HmacSHA512、ChaCha20-Poly1305），没有 native 库，不加载 SetupKit 或任何 Apple 私有框架。
@@ -333,6 +337,26 @@ dist/                          交付 APK、源码包与 SHA256SUMS（debug 证�
 - 独立静态复核与审查后修复状态见上文“独立复核与审查后修复”以及 [docs/independent-review.md](docs/independent-review.md)；复核不是实机验收。
 - 本工程与上游是独立实现关系：没有复制上游源代码或二进制；协议理解参考了它们的公开文档、实现和反编译观察。
 - 如果你只关心“2014 MacBook Air 能不能当主机”，直接看 [docs/MACBOOK-2014.md](docs/MACBOOK-2014.md)：结论是**手机做客户端时不需要 Mac**；Big Sur 原生缺少 SetupKit，原版 macOS 客户端跑不起来；OCLP 路线是折腾选项，不保证。
+
+## 参与贡献 / Fork & PR
+
+**欢迎 fork、开 issue、提 PR。** 这个项目还是实验原型，最需要的不是“更多功能”，而是把证据补扎实：
+
+- **真机测试报告（最需要）**：Android 机型/系统、目标 iPhone/iPad 与系统版本、能否扫描、L2CAP 是否连上、配对/读配置是否成功。**只做“配对并检查”的只读报告也很有价值**，不要为了测试去按抹除。连不上也欢迎报失败现象。
+- **协议证据**：真实设备抓包、不同系统版本的 BasicConfig 字段、错误码、`NeRDState` 形状、`NeRDSupportsEACS=false` / `NeRDEraseEnabled=false` 的实际语义。
+- **安全/状态机审查**：并发、超时、取消、进程重建、重复发送路径；任何能绕过配置门禁或手动确认的问题。
+- **兼容性、UI、文档、离线测试**：OEM BLE/L2CAP 差异、iOS 版本差异、让风险说明更准确。
+
+提 PR 前请先看 [CONTRIBUTING.md](CONTRIBUTING.md)。几个硬要求：
+
+1. 先开 issue 简述问题与证据；协议/安全改动先讨论再写。
+2. **不要削弱安全设计**：发送前重读并审计 BasicConfig、勾选 + 输入 `ERASE`、每轮扫描最多一次 EACS、不自动重试、不自动选目标、不发兜底命令、不绕过配对/激活锁——这些默认不改。
+3. 协议/门禁改动请补离线测试并贴结果；当前基线 `87 passed, 0 failed`。
+4. **隐私红线**：不要提交真实 BLE 地址/UUID、六位码、UDID/ECID/序列号、Apple ID/邮箱、未脱敏日志/截图、Apple 固件或私有框架二进制。
+5. 证据等级沿用 [docs/PROTOCOL.md](docs/PROTOCOL.md)：公开/反编译、上游实机、本工程离线、本工程真机、待确认。**“能配对/读配置”不等于“能抹除”**，没真机验证就直说。
+6. 提交 PR 即表示同意你的贡献按 MIT License 发布；不要提交来源/许可不明的代码。
+
+> 只想先看看、不写代码也完全欢迎：一个有脱敏日志的真机报告（哪怕只是“扫描不到”或“L2CAP 连不上”）就是最有用的 contribution。
 
 ## 致谢与许可
 
@@ -347,14 +371,15 @@ dist/                          交付 APK、源码包与 SHA256SUMS（debug 证�
 
 本工程是独立实现，**没有包含或复制**上述仓库的源代码或二进制文件。协议细节来自公开文档、公开实现和反编译观察；具体实现、边界处理和安全策略以本仓库代码和离线测试为准。上游的实机结果属于上游，不属于本工程。
 
-### 许可提醒
+### 许可
 
-- 截至本文写作时，`dreampiggy/nearby-recovery-eacs` 仓库中**没有 LICENSE 文件**；`rhcp011235/erase-tool` 仓库中也**未见 LICENSE 文件**；`MchinaMd57764/version-safe-erase` 带有 GPL-3.0 LICENSE。这些状态可能变化，公开使用/分发前请以各仓库当时的状态为准，必要时联系作者确认。
-- 本工程当前**没有附带 LICENSE 文件**。
-- **仅供个人研究与自有设备测试。公开分发前请先确认上游许可、联系相关作者，并自行决定本工程的许可与签名方式。**
-- 不要公开分发使用 debug 签名的构建产物。
+- **本工程自己的源代码、文档、离线测试与构建脚本以 MIT License 发布**，见 [LICENSE](LICENSE)。欢迎 fork、修改、提 PR；提交 PR 即表示你同意你的贡献按 MIT 许可发布。
+- 上游参考仓库的许可状态各自独立：截至本文写作时，`dreampiggy/nearby-recovery-eacs` 与 `rhcp011235/erase-tool` 仓库中未见 LICENSE 文件，`MchinaMd57764/version-safe-erase` 带有 GPL-3.0 LICENSE。这些状态可能变化，引用/再使用上游内容前请以各仓库当时的状态为准，必要时联系作者确认。
+- 本仓库不包含上述上游仓库的源代码或二进制文件；本工程的 MIT 许可不改变、也不覆盖上游的代码/文档/二进制。
+- **安全与合规提醒**：本项目是研究工具，会清空设备数据；仅用于你拥有或有权管理的设备，不绕过激活锁，也不保证保留系统版本。使用者自行承担风险与合规责任。
+- 不要公开分发使用 debug 签名的构建产物作为正式版本；正式分发请换自己的 keystore 并按自己的发布流程签名。
 - Apple、iPhone、iPad、macOS、SetupKit 等是 Apple Inc. 的商标或产品名；本工程与 Apple 无关，不是官方工具，也未获 Apple 认可。
 
 ---
 
-最后更新：2026-12-21（含审查后修复与复核说明）。版本与上游状态可能变化；涉及设备操作前请以你眼前的屏幕和最新文档为准。
+最后更新：2026-12-21（含审查后修复与复核说明；公开仓库，MIT 许可，欢迎 fork / 提 PR）。版本与上游状态可能变化；涉及设备操作前请以你眼前的屏幕和最新文档为准。
