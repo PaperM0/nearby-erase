@@ -7,6 +7,7 @@ import com.papermo.nearbyerase.protocol.Opack;
 import com.papermo.nearbyerase.protocol.ProtocolException;
 import com.papermo.nearbyerase.protocol.Srp;
 import com.papermo.nearbyerase.protocol.Tlv8;
+import com.papermo.nearbyerase.state.AttemptRecord;
 
 import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
@@ -34,7 +35,7 @@ import java.util.Map;
  * docs/PROTOCOL.md for the evidence classification.
  *
  * <p>Run with (UTF-8 is required on locales whose default charset is not UTF-8):
- * {@code javac -encoding UTF-8 -d out app/src/main/java/com/papermo/nearbyerase/protocol/*.java tools/ProtocolSelfTest.java}
+ * {@code javac -encoding UTF-8 -d out app/src/main/java/com/papermo/nearbyerase/protocol/*.java app/src/main/java/com/papermo/nearbyerase/state/*.java tools/ProtocolSelfTest.java}
  * {@code java -Dfile.encoding=UTF-8 -cp out ProtocolSelfTest}
  */
 public final class ProtocolSelfTest {
@@ -60,8 +61,11 @@ public final class ProtocolSelfTest {
         testOpack();
         testSrpAndCrypto();
         testBasicConfigGate();
+        testAuditEdgeCases();
+        testAttemptRecord();
         testFraming();
         testSessionSuccess();
+        testSessionSkipsControlNoiseInEncryptedPhase();
         testSessionConfigMismatch();
         testSessionWrongPin();
         testSessionBadServerProof();
@@ -271,6 +275,104 @@ public final class ProtocolSelfTest {
         check(BasicConfig.auditReasons(null).size() == 1, "null config rejected");
     }
 
+    /**
+     * Assertions for the four F-8 fixes that the reviewer had only probed with
+     * a throwaway script: duplicate OPACK key keeps the first value, SRP salt
+     * is bounded to 64 bytes, NeRDVersionKey must be the integer 2.
+     * (Skipping PS_CONFIG(8) in the encrypted phase is covered by
+     * {@link #testSessionSkipsControlNoiseInEncryptedPhase()}.)
+     */
+    private static void testAuditEdgeCases() throws Exception {
+        System.out.println("Review fixes: protocol edges (F-8)");
+
+        Object duplicate = Opack.decode(Hex.decode("e2 41 61 09 41 61 0a"));
+        check(duplicate instanceof Map, "duplicate-key OPACK dictionary decodes");
+        check(Long.valueOf(1L).equals(((Map<?, ?>) duplicate).get("a")),
+                "duplicate OPACK key keeps the first value");
+
+        boolean saltRejected = false;
+        try {
+            Srp.compute(new byte[65], new byte[]{1}, "123456", new byte[]{1});
+        } catch (IllegalArgumentException expected) {
+            saltRejected = expected.getMessage() != null && expected.getMessage().contains("salt");
+        }
+        check(saltRejected, "SRP salt longer than 64 bytes is rejected");
+
+        LinkedHashMap<String, Object> good = new LinkedHashMap<>();
+        good.put("NeRDIntent", "NeRDIntentRecoveryMenu");
+        good.put("NeRDVersionKey", 2);
+        good.put("NeRDSupportsMessaging", Boolean.TRUE);
+        good.put("NeRDSupportsOOBMessaging", Boolean.TRUE);
+        good.put("NeRDSupportsEACS", Boolean.FALSE);
+        check(BasicConfig.isAudited(good), "Integer NeRDVersionKey=2 is accepted");
+        LinkedHashMap<String, Object> floatVersion = new LinkedHashMap<>(good);
+        floatVersion.put("NeRDVersionKey", 2.0d);
+        check(!BasicConfig.isAudited(floatVersion), "floating-point NeRDVersionKey=2.0 is rejected");
+        LinkedHashMap<String, Object> stringVersion = new LinkedHashMap<>(good);
+        stringVersion.put("NeRDVersionKey", "2");
+        check(!BasicConfig.isAudited(stringVersion), "string NeRDVersionKey=\"2\" is rejected");
+    }
+
+    /** F-1/F-6 persisted attempt summary: roundtrip, blocking policy and sanitising. */
+    private static void testAttemptRecord() {
+        System.out.println("Attempt record (F-1 / F-6)");
+        long t0 = 1_797_000_000_000L;
+
+        AttemptRecord started = AttemptRecord.start("AA:BB:CC:DD:EE:FF", t0);
+        check(AttemptRecord.PHASE_IN_PROGRESS.equals(started.phase), "start() begins IN_PROGRESS");
+        check(started.isBlocking(), "IN_PROGRESS blocks new scans after restart");
+        check(!started.isFinished(), "IN_PROGRESS is not finished");
+
+        AttemptRecord success = started.finish(AttemptRecord.PHASE_SUCCESS, "设备回报\nNeRDStateEACSSuccess", t0 + 5000);
+        check(success.startedAt == t0 && success.finishedAt == t0 + 5000, "timestamps preserved");
+        check(AttemptRecord.PHASE_SUCCESS.equals(success.phase), "finish() sets the terminal phase");
+        check(success.isBlocking() && success.isFinished(), "SUCCESS blocks and is finished");
+        check(!success.detail.contains("\n"), "detail is stored on one line");
+
+        AttemptRecord decoded = AttemptRecord.decode(success.encode());
+        check(decoded != null, "record decodes after encode");
+        check(decoded != null && decoded.startedAt == success.startedAt && decoded.finishedAt == success.finishedAt
+                        && decoded.address.equals(success.address) && decoded.phase.equals(success.phase)
+                        && decoded.detail.equals(success.detail),
+                "encode/decode roundtrip is lossless");
+
+        AttemptRecord unknown = started.finish(AttemptRecord.PHASE_UNKNOWN, "断线", t0 + 1000);
+        AttemptRecord failure = started.finish(AttemptRecord.PHASE_FAILURE, "EACSFailed", t0 + 1000);
+        AttemptRecord notSent = started.finish(AttemptRecord.PHASE_NOT_SENT, "配置复核失败", t0 + 1000);
+        check(unknown.isBlocking(), "UNKNOWN blocks new scans");
+        check(failure.isBlocking(), "FAILURE blocks new scans");
+        check(!notSent.isBlocking(), "NOT_SENT does not block (nothing was written)");
+        check(!unknown.guidance().isEmpty() && !notSent.guidance().isEmpty(), "every phase has guidance text");
+
+        check(AttemptRecord.decode(null) == null, "null record decodes to null");
+        check(AttemptRecord.decode("garbage") == null, "garbage record decodes to null");
+        check(AttemptRecord.decode(success.encode().replace("\nSUCCESS", "\nBOGUS")) == null,
+                "unknown phase decodes to null");
+        check(AttemptRecord.decode(success.encode().replace("\n" + (t0 + 5000) + "\n", "\nabc\n")) == null,
+                "non-numeric timestamps decode to null");
+        check(AttemptRecord.UNKNOWN_ADDRESS.equals(AttemptRecord.start("  ", t0).address),
+                "blank address becomes placeholder");
+
+        String longDetail = new String(new char[400]).replace('\0', 'x');
+        AttemptRecord truncated = started.finish(AttemptRecord.PHASE_UNKNOWN, longDetail, t0 + 1);
+        check(truncated.detail.length() <= AttemptRecord.MAX_DETAIL_LENGTH, "detail is length-bounded");
+        check(truncated.detail.endsWith("…"), "truncated detail ends with an ellipsis");
+
+        boolean rejectedInProgressFinish = false;
+        try {
+            started.finish(AttemptRecord.PHASE_IN_PROGRESS, "", t0 + 1);
+        } catch (IllegalArgumentException expected) {
+            rejectedInProgressFinish = true;
+        }
+        check(rejectedInProgressFinish, "finish(IN_PROGRESS) is rejected");
+
+        java.util.TimeZone utc = java.util.TimeZone.getTimeZone("UTC");
+        String summary = success.summaryLine(utc);
+        check(summary.startsWith(AttemptRecord.formatTime(t0, utc)), "summary starts with formatted time");
+        check(summary.contains("AA:BB:CC:DD:EE:FF") && summary.contains("设备回报成功"),
+                "summary contains address and phase label");
+    }
+
     private static void testFraming() throws Exception {
         System.out.println("Framing");
         checkEquals("03000013", Hex.encode(FrameCodec.buildHeader(3, 19)), "header encoding");
@@ -310,6 +412,31 @@ public final class ProtocolSelfTest {
         NearbySession.EraseResult second = session.eraseOnce();
         check(second.outcome == NearbySession.EraseOutcome.NOT_SENT, "second eraseOnce is refused");
         check(peer.eacsCount == 1, "second eraseOnce does not reach the peer");
+        check(peer.protocolError == null, "peer saw no protocol error: " + peer.protocolError);
+        peer.close();
+        check(peer.joinAndCheck(), "peer thread exited cleanly");
+    }
+
+    /**
+     * F-8 #1: the encrypted phase must skip NOOP(1) and PS_CONFIG(8) frames
+     * without touching the AEAD nonce. The peer emits both kinds before the
+     * BasicConfig response and before the EACS state event.
+     */
+    private static void testSessionSkipsControlNoiseInEncryptedPhase() throws Exception {
+        System.out.println("Session: NOOP + PS_CONFIG noise in encrypted phase");
+        Scenario scenario = new Scenario();
+        scenario.noiseInEncryptedPhase = true;
+        MockPeer peer = new MockPeer(scenario);
+        RecordingListener listener = new RecordingListener("123456");
+        NearbySession session = new NearbySession(peer.clientIn, peer.clientOut, listener);
+        peer.start();
+        NearbySession.ConfigResult config = session.pairAndReadConfig();
+        check(config.audited, "BasicConfig still audited after skipping NOOP/PS_CONFIG frames");
+        NearbySession.EraseResult result = session.eraseOnce();
+        check(result.outcome == NearbySession.EraseOutcome.REPORTED_SUCCESS,
+                "EACS success parsed after skipping NOOP/PS_CONFIG frames");
+        check(peer.eacsCount == 1, "exactly one EACS sent");
+        check(peer.configCount == 2, "BasicConfig re-read immediately before EACS");
         check(peer.protocolError == null, "peer saw no protocol error: " + peer.protocolError);
         peer.close();
         check(peer.joinAndCheck(), "peer thread exited cleanly");
@@ -468,6 +595,7 @@ public final class ProtocolSelfTest {
         boolean badServerProof;
         boolean mismatchConfig;
         boolean errorConfig;
+        boolean noiseInEncryptedPhase;
         EacsAction eacsAction = EacsAction.SUCCESS;
     }
 
@@ -563,10 +691,7 @@ public final class ProtocolSelfTest {
             }
 
             // A NOOP and a PS config frame before M2 exercise the client's skip path.
-            FrameCodec.writeFrame(out, FrameCodec.FRAME_NOOP, new byte[]{9, 9});
-            LinkedHashMap<Object, Object> psConfig = new LinkedHashMap<>();
-            psConfig.put("_pt", 2L);
-            FrameCodec.writeFrame(out, FrameCodec.FRAME_PS_CONFIG, Opack.encode(psConfig));
+            sendControlNoise(out);
 
             LinkedHashMap<Integer, byte[]> m2 = new LinkedHashMap<>();
             m2.put(6, new byte[]{2});
@@ -628,6 +753,7 @@ public final class ProtocolSelfTest {
                                 || !Boolean.TRUE.equals(body.get("NeRDSupportsOOBMessaging"))) {
                             throw new AssertionError("BasicConfig request fields");
                         }
+                        if (scenario.noiseInEncryptedPhase) sendControlNoise(out);
                         cipher.write(out, basicConfigResponse(xid));
                     }
                 } else if (type == 1 && "osrEventID".equals(msg.get(3L))) {
@@ -635,6 +761,7 @@ public final class ProtocolSelfTest {
                     if (body instanceof Map && "NeRDCommandEACS".equals(((Map<?, ?>) body).get("NeRDCommand"))) {
                         eacsCount++;
                         if (eacsCount > 1) throw new AssertionError("client sent more than one EACS");
+                        if (scenario.noiseInEncryptedPhase) sendControlNoise(out);
                         switch (scenario.eacsAction) {
                             case SUCCESS:
                                 cipher.write(out, stateEvent("NeRDStateEACSSuccess"));
@@ -654,6 +781,13 @@ public final class ProtocolSelfTest {
                     }
                 }
             }
+        }
+
+        private void sendControlNoise(OutputStream out) throws IOException {
+            FrameCodec.writeFrame(out, FrameCodec.FRAME_NOOP, new byte[]{9, 9});
+            LinkedHashMap<Object, Object> psConfig = new LinkedHashMap<>();
+            psConfig.put("_pt", 2L);
+            FrameCodec.writeFrame(out, FrameCodec.FRAME_PS_CONFIG, Opack.encode(psConfig));
         }
 
         private Map<Object, Object> basicConfigResponse(long xid) {

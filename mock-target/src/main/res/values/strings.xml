@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nearby Mock Target</string>
+    <string name="mock_title">Nearby Mock Target（无 Apple 设备测试用）</string>
+    <string name="mock_disclaimer">仅用于两台安卓本地 mock 测试，不模拟真实 Apple 固件，不会擦除任何设备。</string>
+    <string name="mock_status_idle">状态：已停止</string>
+    <string name="mock_psm_placeholder">PSM：尚未启动（点 Start 创建动态 PSM）</string>
+    <string name="mock_pin">固定验证码：123456（在测试版客户端的配对弹窗里输入）</string>
+    <string name="mock_copy_psm">复制 PSM</string>
+    <string name="mock_start">Start</string>
+    <string name="mock_stop">Stop</string>
+    <string name="mock_clear_log">清空日志</string>
+    <string name="mock_config_scenario">配置场景：正常（点击切换）</string>
+    <string name="mock_eacs_scenario">EACS 场景：Success（点击切换）</string>
+    <string name="mock_eacs_count">收到 EACS 次数：累计 0（本会话 0）</string>
+    <string name="mock_snapshot_hint">场景在客户端 L2CAP 连接建立时快照；连接中切换场景需重新连接才生效。</string>
+    <string name="mock_usage_hint">用法：两台安卓手机都安装本 App 与测试版客户端（MOCK 构建），在客户端里把 PSM 改成这里显示的动态 PSM，验证码输 123456。</string>
+    <string name="mock_log_hint">日志</string>
+</resources>

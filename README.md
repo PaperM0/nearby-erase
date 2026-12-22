@@ -2,7 +2,7 @@
 
 用一台 Android 10+ 手机当“附近设备”，对停在“附近恢复 / 两台设备靠近”界面的**自有** iPhone / iPad 复现 Nearby Recovery EACS 研究路径：扫描广播、BLE L2CAP 直连、Pair-Setup、读取并校验 BasicConfig，最后在你明确确认后发送**唯一一次** `NeRDCommandEACS`。
 
-当前版本 `0.1.0-experimental`，包名 `com.papermo.nearbyerase`。GitHub 仓库：<https://github.com/PaperM0/nearby-erase>；预发布 Release：<https://github.com/PaperM0/nearby-erase/releases/tag/v0.1.0-experimental>。
+当前版本 `0.1.1-experimental`（`versionCode 2`），包名 `com.papermo.nearbyerase`；另有无 Apple 设备用的 Mock 变体 `com.papermo.nearbyerase.mock` 与配套 `mock-target` 模块（见“无 Apple 设备：双机 Mock 测试”）。GitHub 仓库：<https://github.com/PaperM0/nearby-erase>；已发布的预发布 Release 是上一版 `v0.1.0-experimental`：<https://github.com/PaperM0/nearby-erase/releases/tag/v0.1.0-experimental>。`0.1.1-experimental` 目前是本机 `dist/` 构建，尚未上传 GitHub Releases。
 
 **欢迎 fork、开 issue、提 PR！** 尤其是真实设备测试报告（脱敏的）、协议证据、安全审查和兼容性反馈；详见 [CONTRIBUTING.md](CONTRIBUTING.md)。本工程自己的代码与文档采用 **MIT License**（见 [LICENSE](LICENSE)）。
 
@@ -12,8 +12,9 @@
 | --- | --- |
 | 最低系统 | Android 10（API 29），需要真机 BLE |
 | 协议实现 | 独立 Java 实现，不调用 SetupKit、不联网 |
-| 本工程真机验证 | **没有**。没有连接过真实 iPhone / iPad，也没有真机扫描、配对或抹除记录 |
-| 离线自测 | **87 / 87 通过**（协议向量、模拟对端全流程、错误/无回报/门禁、二次发送拒绝；超时逻辑仅代码核对） |
+| 本工程真机验证 | **没有连接过真实 iPhone / iPad**。用户自测反馈：`0.1.0-experimental` APK 可在 Android 15 手机上正常打开（非完整 UI/功能走查）；本工程未做过真机扫描、配对或抹除记录 |
+| 离线自测 | **122 / 122 通过**（协议向量、模拟对端全流程、错误/无回报/门禁、二次发送拒绝、F-8 边界、AttemptRecord 策略、加密阶段控制帧噪声；超时逻辑仅代码核对） |
+| Mock 双机测试 | 提供 `mock` 客户端变体与 `mock-target` 安卓对端（离线回环 77 / 77 通过）；**尚未做两台真机的 BLE 广播/L2CAP 联调** |
 | 真正发送 EACS | 已按协议实现并离线测试；**没有实机验证**，上游独立 Android 实现也没有公开的实机发送记录 |
 
 ## 重要警告
@@ -36,10 +37,10 @@
 - **配置读取与门禁**：发 `_bsCf` 读取 BasicConfig。只有 `NeRDIntent=NeRDIntentRecoveryMenu`、`NeRDVersionKey=2`、`NeRDSupportsMessaging=true`、`NeRDSupportsOOBMessaging=true`、`NeRDSupportsEACS=false` 全部满足才算通过；`NeRDSupportsErase`、`NeRDEraseEnabled` 等字段只展示，不参与放行（与上游 Mac 审阅条件一致）。
 - **一次性抹除**：发送 `osrEventID` + `{NeRDCommand: NeRDCommandEACS}`；等待 `NeRDStateEACSSuccess` / `NeRDStateEACSFailed`，没有兜底命令、不自动重试。
 - **两阶段 UI**：先“配对并检查”（只读配置，不会抹除）；通过后“抹除…”才可用。发送前必须勾选确认并输入大写 `ERASE`；发送前会**重新读取并复核 BasicConfig**。
-- **安全约束**：每个扫描周期最多进入一次抹除流程；发送后不允许在同一轮重试，必须重新扫描；一旦进入抹除流程（即使最后显示“未发送”），也要重新扫描后才能再次配对。抹除中不能取消，最多等 120 秒；配对总超时 180 秒。若已尝试发送后遇到写失败、断线、超时或未知状态，界面会明确报告“结果未知，不要重试”。
-- **内存日志**：运行日志只保存在内存和界面里（最多 350 行），可一键复制；含 BLE 地址，分享前请脱敏。
+- **安全约束**：每个扫描周期最多进入一次抹除流程；发送后不允许在同一轮重试，必须重新扫描；一旦进入抹除流程（即使最后显示“未发送”），也要重新扫描后才能再次配对。**跨进程保护（0.1.1，F-1）**：进入抹除流程时先把本次尝试写入应用私有存储；重开 App 后，如果上次记录是“进行中 / 成功 / 失败 / 未知”，顶部警示横幅会**锁定新的扫描**，必须点横幅确认已检查设备状态才解锁（“未发送”不锁定）。抹除中不能取消，最多等 120 秒；配对总超时 180 秒。若已尝试发送后遇到写失败、断线、超时或未知状态，界面会明确报告“结果未知，不要重试”。
+- **运行日志与失败快照**：普通运行日志只保存在内存和界面里（最多 350 行），可一键复制；进入抹除流程时，最近 120 行日志会随尝试记录一起存入应用私有存储（F-6），重开 App 自动恢复到日志区，可在记录弹窗里“清除记录”。日志含 BLE 地址，分享前请脱敏。
 
-**它不做什么**：不下载或刷写固件、不发送 `NeRDCommandRecover` 或其它兜底命令、不绕过配对验证、不绕过激活锁、不保证保留系统版本、不自动选择设备、不后台静默运行、不保存验证码、不把日志写到磁盘。
+**它不做什么**：不下载或刷写固件、不发送 `NeRDCommandRecover` 或其它兜底命令、不绕过配对验证、不绕过激活锁、不保证保留系统版本、不自动选择设备、不后台静默运行、不保存验证码、不联网；除最近一次抹除尝试的摘要与日志快照外，不把其它内容写到磁盘。
 
 ## 当前验证边界
 
@@ -51,12 +52,13 @@
 | BasicConfig 读取 | 上游 macOS 路径在真实 iPhone 上验证过；其 Android 客户端是否真机读取过存在说法矛盾（见下）；本工程仅离线验证 | `erase-tool` VALIDATION / Android 源文件注释 |
 | 发送 `NeRDCommandEACS` | 上游 macOS 私有 SetupKit 路径有个别成功案例；上游 Android 参考实现**没有**公开实机发送记录；**本工程没有真机验证** | `nearby-recovery-eacs` README / RESEARCH；`erase-tool` README |
 | 抹除完成、系统版本保留、激活 | 只有上游个别设备/系统组合的观察，无保证 | `nearby-recovery-eacs` README；`version-safe-erase` README |
-| 本工程离线自测 | **87 / 87 通过**（JDK 17） | `tools/ProtocolSelfTest.java` |
-| 本工程真机 | **无记录**：没有连接过任何真实 iPhone / iPad | 截至 2026-12-21 |
-| 独立静态复核（14:05 快照 + §9 修复后复核 + §9.6 追加复核） | 协议逐项与参考一致；无阻断/高危问题。F-2/F-3/F-4/F-5/F-7/F-9 已修复；F-8 部分修复（4 项）；F-10 部分修复；F-1/F-6 未解决；N-1～N-6 已在 §9 后进一步处理并经 §9.6 追加复核确认；N-4 的 token 校验已在 §9.6 后补上（lead 自检） | [docs/independent-review.md](docs/independent-review.md)（静态审查 + 离线测试，非实机验收） |
+| 本工程离线自测 | **122 / 122 通过**（JDK 17；0.1.0 的 87 项 + 0.1.1 新增 35 项） | `tools/ProtocolSelfTest.java` |
+| Mock 回环测试 | **77 / 77 通过**（客户端 `NearbySession` ↔ 同源 `MockPeerSession`，非独立对端） | `mock-target/tools/MockLoopbackTest.java` |
+| 本工程真机 | **无连接真实 iPhone / iPad 的记录**；用户反馈 0.1.0 APK 在 Android 15 手机上能正常打开（非完整走查） | 截至 2026-12-23 |
+| 独立静态复核（14:05 快照 + §9 修复后复核 + §9.6 追加复核） | 协议逐项与参考一致；无阻断/高危问题。F-2/F-3/F-4/F-5/F-7/F-9 已修复；F-8 部分修复（4 项）；F-10 部分修复；F-1/F-6 未解决；N-1～N-6 已在 §9 后进一步处理并经 §9.6 追加复核确认；N-4 的 token 校验已在 §9.6 后补上（lead 自检）。**0.1.1 自行处理了 F-1/F-6 并补齐 F-8 断言，未再经过 reviewer 复核** | [docs/independent-review.md](docs/independent-review.md)（静态审查 + 离线测试，非实机验收） |
 | Android 各厂商 BLE / L2CAP CoC / 权限差异 | 未验证 | 仅按 API 29+ 编写并离线测试 |
 
-> 说明：87 项离线断言包含协议向量、模拟对端、配置门禁、错误路径、发送后无回报、二次 `eraseOnce()` 拒绝等；`MainActivity` 里的 180 秒 / 120 秒超时和 watchdog 行为**不在**这 87 项里，只做了代码核对并在 [docs/PROTOCOL.md](docs/PROTOCOL.md) §10.3 列为未覆盖项。
+> 说明：87 项离线断言包含协议向量、模拟对端、配置门禁、错误路径、发送后无回报、二次 `eraseOnce()` 拒绝等；0.1.1 追加的 35 项是 F-8 协议边界 6 项、`AttemptRecord` 跨进程记录策略 23 项、加密阶段 NOOP/PS_CONFIG 控制帧噪声 6 项（见 [docs/PROTOCOL.md](docs/PROTOCOL.md) §14）。`MainActivity` 里的 180 秒 / 120 秒超时、watchdog、SharedPreferences 读写与横幅/弹窗 UI 行为**不在**这些 JVM 自测里，只做了代码核对与编译/lint 验证，并在 [docs/PROTOCOL.md](docs/PROTOCOL.md) §10.3 列为未覆盖项。
 
 > **关于上游 Android 验证的说法矛盾：** `erase-tool` 的 README 与 VALIDATION 称其 Android 客户端也在真机上独立读取过 BasicConfig；但该仓库 `android/app/src/main/java/com/recoverycli/MainActivity.java` 的文件头注释明确写着 “BLE/L2CAP glue in this file has not been run against real hardware yet”。我们无法判断是注释过期还是 README 写得过头，所以本工程不把“Android 端 L2CAP 直连 + 读配置”当成已独立复核的事实，只当作上游自述。macOS 路径的 L2CAP、Pair-Setup、BasicConfig 实机记录相对明确。这一点直接影响本工程最大的未知：**Android 的 BLE/L2CAP 传输能否在真机上连上目标**。
 
@@ -74,6 +76,7 @@
 
 - 协议逐项与上游参考/反编译行为一致；**没有发现阻断项或高危问题**（修复后复核也未发现新的阻断/高危问题）。
 - 审查后（14:07–14:08）的代码处理了 F-2/F-3/F-4/F-5/F-7/F-8/F-9/F-10。reviewer 已在 §9 复核通过：**F-2/F-3/F-4/F-5/F-7/F-9 已修复，F-8/F-10 部分修复，F-1/F-6 仍开放**；未发现新的阻断/高危问题。修复后本工程自测仍为 87 / 87 通过，但没有新增真机验证。
+- **0.1.1-experimental（2026-12-23，lead 自行修改，未再经独立复核）**：处理 F-1/F-6（跨进程尝试记录 + 日志快照 + 重启锁定横幅）、把 F-8 四处修复与新增的 `AttemptRecord` 策略加入自测（87 → 122 项）、整合无 Apple 设备的 Mock 构建与 `mock-target` 模块。详见 [docs/PROTOCOL.md](docs/PROTOCOL.md) §14 与文末“0.1.1 更新记录”。
 - reviewer §9.3 提到的 N-1～N-6 低风险残余，已在 §9 之后进一步处理；reviewer 在 §9.6 追加复核确认 **N-1～N-6 均已修复**；N-4 的 token 校验又在 §9.6 后进一步补上（lead 自检）。
 
 审查后已处理（reviewer 复核确认）：
@@ -98,14 +101,14 @@
 - **N-5**：`readEncrypted` 跳过 NOOP/PS_CONFIG 的循环加上 `MAX_FRAMES_PER_STEP`（64 帧）上限。
 - **N-6**：`finishErase` 重算 `timedOutNow`，极端时序下的超时文案更准确。
 
-另外，F-8 的四处修复（跳过 `PS_CONFIG(8)`、整数版本、重复键首值、salt ≤ 64）还没加进 87 项自测，reviewer 用临时探针验证过；后续可补断言。
+F-8 的四处修复（跳过 `PS_CONFIG(8)`、整数版本、重复键首值、salt ≤ 64）原先只在 reviewer 的临时探针里验证过；**0.1.1 已加入自测**（`testAuditEdgeCases` + `testSessionSkipsControlNoiseInEncryptedPhase`）。
 
-仍然保留的边界（不是遗漏，是设计/环境限制）：
+0.1.1 已处理的遗留项与仍然保留的边界：
 
-- **F-1 一次性/结果/日志不跨进程。** `lastCycleEacsAttempted`、已配对会话、配置区、日志都只在内存。旋转与运行中 Back 已处理（Manifest `configChanges`、`onBackPressed` 拦截），但系统杀进程、强制停止、“不保留活动”、后台回收、或结果出来后退出重开都会丢掉它们。重开后 App 不会提示“上次已尝试”；要再发必须重新扫描 → 配对 → 输码 → 勾选并输入 `ERASE`，不是自动重发，但**“只发一次”只在单次运行 + 单扫描周期内成立**。**UNKNOWN/FAILED 后不要靠重开再试；先“复制日志”再离开。**
-- **F-6 日志/结果只在内存。** 结果弹窗和日志退出即丢；需要复盘时先“复制日志”（含 BLE 地址，分享前脱敏）。
+- **F-1 已处理（0.1.1，lead 自测，未经独立复核）。** 进入抹除流程（点下“发送抹除命令”）时，先把 `AttemptRecord`（开始/结束时间、BLE 地址、阶段 `IN_PROGRESS/SUCCESS/FAILURE/UNKNOWN/NOT_SENT`、一行摘要）写入应用私有 SharedPreferences（`commit()`），结果出来后更新阶段。重开 App 时若记录存在：顶部显示横幅；除 `NOT_SENT` 外都会**锁定新的扫描/配对**，直到用户在横幅弹窗点“已确认设备状态，解锁”（仅内存解锁，下次启动会再次要求）；非锁定状态下可“清除记录”。**取舍**：解锁只是确认“我看过设备状态”，App 仍不强制冷却计时；`IN_PROGRESS`（进程被杀/崩溃）也按保守的“可能已送达”处理；SharedPreferences 写入不在 JVM 自测内（策略类 `AttemptRecord` 在自测内）。
+- **F-6 已处理（0.1.1，同上）。** 进入抹除流程时与 `finishErase` 时把最近 120 行日志快照（≤ 12000 字符）存入同一私有 SharedPreferences；重开 App 自动恢复到日志区并加“上次会话保存的抹除流程日志”分隔行；`NOT_SENT` 等结果摘要也会显示在横幅弹窗。普通扫描/配对日志仍只在内存（最多 350 行）。快照含 BLE 地址，不含验证码或密钥；“清除记录”会同时删除记录与日志快照。
 - **T-1 上游 Android 实机验证说法矛盾未定论。** 见上文和 [docs/PROTOCOL.md](docs/PROTOCOL.md) §3.2；本工程不把它当既定事实。
-- 审查与复核都是静态/离线工作，没有真机验收；F-1/F-6 与 T-1 仍未解决。协议层仍保留的边界差异见 [docs/PROTOCOL.md](docs/PROTOCOL.md) §9.2，N-1～N-6 的后续处理见 §9.4，追加复核见 [docs/independent-review.md](docs/independent-review.md) §9.6；N-4 的 token 校验为 §9.6 后追加（lead 自检）。
+- 审查与复核都是静态/离线工作，没有真机验收；F-1/F-6 的 0.1.1 实现与 Mock 变体都还没有真机/双机联调记录，T-1 仍未解决。协议层仍保留的边界差异见 [docs/PROTOCOL.md](docs/PROTOCOL.md) §9.2，N-1～N-6 的后续处理见 §9.4，追加复核见 [docs/independent-review.md](docs/independent-review.md) §9.6；0.1.1 变更见 [docs/PROTOCOL.md](docs/PROTOCOL.md) §14。
 
 ## 安装
 
@@ -118,37 +121,58 @@
 
 ### 安装 APK
 
-本次 `v0.1.0-experimental` 已发布到 GitHub Releases：<https://github.com/PaperM0/nearby-erase/releases/tag/v0.1.0-experimental>。Release 资产和项目根目录 `nearby-erase-android/dist/` 下是同一批文件：
+上一版 `v0.1.0-experimental` 已发布到 GitHub Releases：<https://github.com/PaperM0/nearby-erase/releases/tag/v0.1.0-experimental>。**本次 `0.1.1-experimental` 尚未上传 GitHub Releases**，下面的文件都在项目根目录 `nearby-erase-android/dist/` 下（本机构建、debug 证书签名）：
 
 | 文件 | 说明 |
 | --- | --- |
-| `NearbyErase-0.1.0-experimental.apk` | **主交付 APK**：release 变体、R8 压缩；使用本机 debug 证书签名；构建于 2026-12-21 14:17 |
-| `NearbyErase-0.1.0-experimental-debug.apk` | debug 变体，便于排查；同样只适合自用；构建于 2026-12-21 14:17 |
-| `nearby-erase-android-0.1.0-experimental-src.zip` | 源码归档（不含构建产物与 `dist/`） |
-| `SHA256SUMS.txt` | 两个 APK 与源码包的 SHA-256（大小与哈希以 `dist/` 实际文件与本文件为准） |
+| `NearbyErase-0.1.1-experimental.apk` | **主交付 APK**：release 变体、R8 压缩；正式 PSM `0x82`；使用本机 debug 证书签名；97,762 字节，构建于 2026-12-23 00:36 |
+| `NearbyErase-0.1.1-experimental-debug.apk` | debug 变体，便于排查；同样只适合自用；215,037 字节，构建于 2026-12-23 00:36 |
+| `NearbyErase-0.1.1-experimental-mock.apk` | Mock 测试变体（包名 `com.papermo.nearbyerase.mock`）：只用于连另一台安卓上的 Mock Target，可改目标 PSM；216,157 字节，构建于 2026-12-23 00:36 |
+| `NearbyMockTarget-0.1.0-mock.apk` | 双机 Mock 测试的“假目标”对端（来自 `:mock-target` 模块，包名 `com.papermo.nearbyerase.mocktarget`）；155,656 字节，构建于 2026-12-21 18:55 |
+| `nearby-erase-android-0.1.1-experimental-src.zip` | 源码归档（含 `mock-target/`，不含构建产物与 `dist/`） |
+| `SHA256SUMS.txt` | 上述 APK 与源码包的 SHA-256（大小与哈希以 `dist/` 实际文件与本文件为准） |
 
-也可以从源码重新构建（`app/build/outputs/apk/debug/app-debug.apk` / `app/build/outputs/apk/release/app-release.apk`）。项目根目录下：
+也可以从源码重新构建（`app/build/outputs/apk/debug/app-debug.apk` / `app/build/outputs/apk/release/app-release.apk` / `app/build/outputs/apk/mock/app-mock.apk` / `mock-target/build/outputs/apk/debug/mock-target-debug.apk`）。项目根目录下：
 
 ```powershell
 # release 主交付版
-adb install -r dist\NearbyErase-0.1.0-experimental.apk
+adb install -r dist\NearbyErase-0.1.1-experimental.apk
 # 或 debug 版
-adb install -r dist\NearbyErase-0.1.0-experimental-debug.apk
+adb install -r dist\NearbyErase-0.1.1-experimental-debug.apk
+# 双机 Mock 测试（手机 A 假目标 + 手机 B 客户端）
+adb install -r dist\NearbyMockTarget-0.1.0-mock.apk
+adb install -r dist\NearbyErase-0.1.1-experimental-mock.apk
 ```
 
 也可以把 APK 拷到手机上，允许“安装未知来源应用”后手动安装。装之前可核对：
 
 ```powershell
-Get-FileHash dist\NearbyErase-0.1.0-experimental.apk -Algorithm SHA256
+Get-FileHash dist\NearbyErase-0.1.1-experimental.apk -Algorithm SHA256
 Get-Content dist\SHA256SUMS.txt
 ```
 
 说明：
 
-- 两个 APK 都使用**本机 debug 证书**签名（release 版也复用了 debug 签名），仅供个人 sideload；不要把它们当正式发布包公开分发。要正式分发，请换成你自己的 keystore，并相应修改 `app/build.gradle.kts` 里 release 的签名配置。
-- 构建产物在 `app/build/` 下，已被 `.gitignore` 忽略；本次版本已上传到 GitHub Releases 并保留在 `dist/`。源码构建方式见下文“构建”。
+- 所有 APK 都使用**本机 debug 证书**签名（release 版也复用了 debug 签名），仅供个人 sideload；不要把它们当正式发布包公开分发。要正式分发，请换成你自己的 keystore，并相应修改 `app/build.gradle.kts` 里 release 的签名配置。正式版（debug / release）与 mock 版使用同一个 debug 证书，但**包名不同**，可以装在同一台手机上。
+- 构建产物在 `app/build/`、`mock-target/build/` 下，已被 `.gitignore` 忽略；`dist/` 中是本次 0.1.1 的本地构建。上一版 0.1.0 的文件仍在 GitHub Release 页与 git 历史里。
 - 装之前确认 APK 来源是你自己构建的产物；不要用来路不明的二次打包版本碰自己的设备。
-- 当前构建**没有在 Android 真机或模拟器上启动过**：没有连接过真实 iPhone / iPad，也没有做过 UI 真机冒烟测试。离线验证见“当前验证边界”与 `docs/PROTOCOL.md`。
+- **真机状态**：本工程没有在真机上连接过真实 iPhone / iPad，也没有做过系统性的 UI 真机走查。唯一一条用户反馈是：`0.1.0-experimental` APK 可在 Android 15 手机上正常打开。离线验证与尚未覆盖的项见“当前验证边界”与 `docs/PROTOCOL.md`。
+
+## 无 Apple 设备：双机 Mock 测试（0.1.1 新增）
+
+没有 iPhone / iPad 时，可以用两台 Android 手机验证“BLE 广播 → L2CAP → Pair-Setup → 加密会话 → BasicConfig 门禁 → EACS 状态回报”的完整客户端路径。它不模拟 Apple 固件，也不会擦除任何设备。
+
+| 手机 | 安装 | 说明 |
+| --- | --- | --- |
+| 手机 A（假目标） | `NearbyMockTarget-0.1.0-mock.apk` | 广播 Apple `0x004C` / `0x0F` / `0x25`；L2CAP 服务端（PSM 在屏幕显示，避开 128 保留段）；固定验证码 `123456`；可切换配置与 EACS 场景 |
+| 手机 B（客户端） | `NearbyErase-0.1.1-experimental-mock.apk` | 包名 `com.papermo.nearbyerase.mock`；顶部 MOCK 横幅可改目标 PSM（默认 `0x0081`）；门禁、确认框、一次性限制、跨进程尝试记录与正式版相同 |
+
+1. 手机 A 打开 Mock Target → 点 Start → 记下屏幕上的 PSM（例如 `0x0081 / 129`）→ 选场景（默认“正常：EACS 标记成功”）。场景在客户端连接建立时快照，切换后需断开重连才生效。
+2. 手机 B 打开 MOCK 客户端 → 点顶部 MOCK 横幅填写同一 PSM → 扫描 → 选候选 → 配对并检查 → 验证码输入 `123456`。正常应显示配置通过并保持会话。
+3. 点“抹除…”→ 勾选 + 输入 `ERASE` → 发送。依次把手机 A 的场景切到 `Success / Failed / Unexpected / Drop / Error`（需断开重连后生效），观察客户端的结果分类：`标记成功 / 设备报告失败 / 结果未知 / 未发送`。每次“已进入抹除流程”后都要重新扫描；重开客户端 App 会出现上次尝试横幅并锁定扫描（0.1.1 F-1）。
+4. 把手机 A 切到“版本 3 / EACS=true / 缺 OOB”配置场景（同样断开重连后生效），客户端门禁应拒绝并断开，不发送 EACS。
+
+限制：Mock 只验证客户端逻辑与 Android BLE 栈的广播/L2CAP 通路，**不验证**真实 Apple 设备的协议细节、SRP 数值、限流或 EACS 行为。完整步骤、场景表与编译方法见 [mock-target/README.md](mock-target/README.md)。离线回环测试 `mock-target/tools/MockLoopbackTest.java` 为 77 / 77 通过（客户端与对端复用同一套 `protocol` 类，属于同源往返）。
 
 ## 使用
 
@@ -203,13 +227,13 @@ Get-Content dist\SHA256SUMS.txt
 | --- | --- | --- |
 | **标记成功**（`NeRDStateEACSSuccess`） | 设备只确认“EACS 标记/触发成功”，不等于擦除已经完成；App 收到状态后会结束会话并关闭连接 | 等待设备重启并完成擦除；**不要重复发送**。最终是否完成、系统版本是否保留，以设备屏幕和重启后的系统为准 |
 | **设备报告失败**（`NeRDStateEACSFailed` 或错误响应） | 设备明确拒绝/报告失败；没有发送任何兜底命令 | 停止操作，记录现象，不要连续重试；冷却后重新扫描、重新配对 |
-| **结果未知**（写失败 / 断线 / 超时 / 超过等待帧数 / 未预期状态） | 命令可能已经送达，也可能没有；无法确认 | **不要重试**。等待设备反应；**先点“复制日志”再离开**（日志只在内存，退出即丢）；如设备无反应，走官方恢复/售后路径 |
+| **结果未知**（写失败 / 断线 / 超时 / 超过等待帧数 / 未预期状态） | 命令可能已经送达，也可能没有；无法确认 | **不要重试**。等待设备反应；**先点“复制日志”再离开**（0.1.1 起最近 120 行日志快照会自动保存并在重开时恢复，但重装/清除数据会丢）；如设备无反应，走官方恢复/售后路径 |
 | **未发送**（配置复核失败 / 发送前超时等） | 没有发出抹除命令 | 本轮同样按“已进入抹除流程”处理；**重新扫描**后再试，别原地重试 |
 
 几条铁律：
 
 - **一个扫描周期最多一次抹除流程。** 在确认框里点“发送抹除命令”后，不管最后是成功、失败、未知还是未发送，都必须重新扫描才能再配对/再抹除。
-- **“只发一次”只在本次运行 + 本次扫描周期内成立（F-1）。** 已尝试标记、结果、日志都只在内存；进程被杀、强停、退出重开后丢失。UNKNOWN/FAILED 后不要靠重开再试；先复制日志。
+- **跨进程保护（0.1.1，F-1）。** 点下“发送抹除命令”时，本次尝试会立即写入应用私有存储（时间、地址、阶段、摘要 + 日志快照）。重开 App 后，若上次记录为“进行中 / 设备回报成功 / 设备回报失败 / 结果未知”，顶部警示横幅会**锁定“扫描 / 配对 / 抹除”**；必须点横幅、阅读详情并点“已确认设备状态，解锁”才能开始新扫描。只有“未发送”不锁定。解锁只表示你确认看过设备状态，**不代表可以重试**；UNKNOWN/FAILED 后不要靠解锁反复尝试。非锁定状态下可在横幅弹窗里“清除记录”（同时删除日志快照）。
 - **重新扫描会开启新一轮并重置“本轮已尝试”限制；App 不强制冷却。** 成功之后不要立刻重扫重试；失败、未知或超时后先冷却，等目标退出/重新进入靠近界面、手机蓝牙或目标设备重启稳定后，再决定要不要重新开始；不要在几分钟内反复尝试。
 - **不要同时启动 iPhone / iPad 自带恢复向导**，也不要在目标上同时开其它恢复工具。
 - **不要用“超时”推断“没执行”。** 发出去之后断线或超时，命令可能已经到达设备。
@@ -227,7 +251,10 @@ Get-Content dist\SHA256SUMS.txt
 | “抹除…”按钮灰色 | 还没配对成功；会话已断；配置未通过；上一轮已进入过抹除流程 | 回到第 2 步；若上一轮已进入过抹除流程，或刚配对失败/超时/取消/配置不匹配，需重新扫描后再配对 |
 | 配对失败后“配对并检查”是灰的 | 审查后修复并经复核确认的 F-5：必须重新扫描；改选扫描列表里的另一个候选也不解除（N-3 后收紧） | 重新扫描；不要复用旧地址 |
 | 状态一直“抹除中” | 设备没有回状态；连接还在等；或设备端已进入重启/擦除 | 最多等 120 秒；不要点取消/重发；超时后界面会显示“结果未知，不要重试” |
-| 显示“结果未知，不要重试” | 写失败、断线、等待超时、未收到状态或未知状态 | **不要重试**。等待设备反应；**先复制日志**再离开（日志只在内存）；若长时间无反应，走 Apple 官方恢复/售后路径 |
+| 显示“结果未知，不要重试” | 写失败、断线、等待超时、未收到状态或未知状态 | **不要重试**。等待设备反应；**先复制日志**再离开（0.1.1 起日志快照会自动保存，重开可恢复）；若长时间无反应，走 Apple 官方恢复/售后路径 |
+| 重开 App 后顶部出现“上次抹除尝试尚未确认”横幅，且扫描/配对被拦截 | 0.1.1 的 F-1 跨进程保护：上次尝试（进行中/成功/失败/未知）可能已送达设备 | **先确认设备实际状态**（是否重启、擦除、退出靠近界面或仍停原界面）。确认后点横幅 →“已确认设备状态，解锁”； UNKNOWN/FAILED 时不要借解锁反复重试。记录只是本机摘要，详见弹窗 |
+| 想删除上次抹除记录 / 日志快照 | 记录存在应用私有存储里 | 点顶部“上次抹除尝试”横幅 →（非锁定状态）“清除记录”；或系统设置里清除应用数据/卸载 |
+| Mock 客户端扫描不到 / 连不上 Mock Target | 两台手机距离远；PSM 没按 Mock Target 屏幕上的值填写；Mock Target 未 Start 或场景被切走 | 见 [mock-target/README.md](mock-target/README.md)；先确认 Mock Target 正在广播且屏幕显示 PSM，再在客户端点 MOCK 横幅改成同一 PSM |
 | 扫描失败（带错误码） | 蓝牙/权限/定位状态异常 | 关闭再打开蓝牙；重启手机；确认权限和定位；再扫描 |
 | 抹除后停在“锁定至所有者” | 激活锁的正常表现，不是抹除失败 | 用原绑定账户/所有者凭证激活；本工具不处理激活锁 |
 | 设备长时间停在进度条或无法启动 | 擦除/重启异常；设备端其它问题 | 记录现象，走 Apple 官方恢复或售后；本工具不提供固件下载、降级或修复 |
@@ -236,9 +263,10 @@ Get-Content dist\SHA256SUMS.txt
 ## 隐私
 
 - **不保存六位验证码**：只留在内存里用于本次 SRP 计算，不写日志、不写磁盘，也不参与后续连接。
-- **不写日志到磁盘**：运行日志只是内存里的列表（最多 350 行）和界面上的文本框，退出 App 就没了；需要复盘时先点“复制日志”（F-6）。
+- **最近一次抹除尝试摘要与日志快照（0.1.1 新增，F-1/F-6）**：只有在你点下“发送抹除命令”、进入抹除流程之后，才会把以下内容写入应用私有 SharedPreferences（`nearby_erase_attempt_history`，应用沙箱内）：开始/结束时间、目标 BLE 地址、阶段（进行中/成功/失败/未知/未发送）、一行结果摘要（≤160 字符）、最近最多 120 行运行日志快照（≤12000 字符）。不含验证码、会话密钥、SRP 证明或协议负载。重开 App 会显示横幅并恢复日志；非锁定状态下可在横幅弹窗“清除记录”，卸载或清除应用数据也会删除。未进入抹除流程的扫描/配对不会创建该记录。
+- **普通运行日志只在内存**：除上述抹除流程日志快照外，运行日志只是内存里的列表（最多 350 行）和界面上的文本框，退出 App 就没了；需要复盘时先点“复制日志”。
 - **不联网**：`AndroidManifest.xml` 没有 `INTERNET` 权限；应用没有分析、统计、广告 SDK，也没有网络调用；`usesCleartextTraffic=false`。
-- **不参与系统备份**：`android:allowBackup="false"`。
+- **不参与系统备份**：`android:allowBackup="false"`，且 `dataExtractionRules` 禁用云备份与设备间迁移，所以尝试记录不会随系统备份外传。
 - **权限最小化**：只申请蓝牙 / 附近设备 /（Android 10/11）精确位置；没有存储、通讯录、相机、网络权限。
 - **日志会含 BLE 地址和配置字段**：“复制日志”会把日志放进剪贴板，分享到群里或 issue 前请手动删除 BLE 地址、设备型号、时间等可能指向具体设备的信息。
 - 提醒：输入法、系统备份、剪贴板管理器、截图、系统 logcat 属于设备/系统层面，不属于本 App 的控制范围；要分享日志或截图时自己注意脱敏。
@@ -253,7 +281,8 @@ Get-Content dist\SHA256SUMS.txt
 | JDK | 17 |
 | Gradle | 8.9（wrapper 配置） |
 | Android Gradle Plugin（AGP） | 8.7.3 |
-| 应用版本 | `0.1.0-experimental`（`versionCode 1`） |
+| 应用版本 | `0.1.1-experimental`（`versionCode 2`）；mock 变体 `versionNameSuffix = "-mock"` |
+| Mock 模块 | `:mock-target`，`Nearby Mock Target 0.1.0-mock`（`versionCode 1`），包名 `com.papermo.nearbyerase.mocktarget` |
 
 通用构建（需要 JDK 17、Android SDK Platform 35 和 build-tools 35.0.0，并让 Gradle 找到 SDK）：
 
@@ -285,16 +314,28 @@ cd nearby-erase-android
 构建产物：
 
 ```text
-app/build/outputs/apk/debug/app-debug.apk
-app/build/outputs/apk/release/app-release.apk
+app/build/outputs/apk/debug/app-debug.apk          # 正式协议，debug 签名
+app/build/outputs/apk/release/app-release.apk      # 正式协议，R8 压缩
+app/build/outputs/apk/mock/app-mock.apk            # Mock 测试客户端（可改 PSM）
+mock-target/build/outputs/apk/debug/mock-target-debug.apk   # 假目标对端
 ```
+
+一次构建全部变体：
+
+```powershell
+& "$env:USERPROFILE\android-build-env\gradle\gradle-8.9\bin\gradle.bat" `
+  :app:assembleDebug :app:assembleRelease :app:assembleMock `
+  :app:lintDebug :mock-target:assembleDebug :mock-target:lintDebug
+```
+
+`mock` 变体的差异只在 `app/build.gradle.kts` 的 `mock` buildType（`applicationIdSuffix ".mock"`、`versionNameSuffix "-mock"`、`buildConfigField MOCK_BUILD=true`、`resValue app_name "附近恢复抹除 Mock"`）与 `MainActivity` 里 `if (BuildConfig.MOCK_BUILD)` 分支；debug/release 的 `targetPsm` 固定为 `NearbySession.PSM = 0x82`，不显示 MOCK 横幅，也不读取可编辑 PSM。
 
 签名说明：
 
 - 默认产出的是 debug 签名 APK，只能个人 sideload。
 - `app/build.gradle.kts` 里 release 构建目前也复用了 debug 签名；正式分发前请换自己的 keystore，并修改 release 的 `signingConfig`。
-- 本次 `v0.1.0-experimental` 已发布到 GitHub Releases（附 APK 与源码包）；`dist/` 里是同一批本地构建、用 debug 证书签名的交付包（见“安装”），不是正式商店发布包；不要公开分发这些 debug 签名产物。
-- APK 构建于 2026-12-21 14:17（含 §9.6 后追加的 N-4 token 校验）；release APK 84,970 字节，debug APK 172,582 字节；源码包大小以 `dist/` 实际文件为准。如果你要验证“审查后修复”的代码，请以 `dist/SHA256SUMS.txt` 和实际构建时间为准，或直接按本仓库源码重新构建。
+- 本次 `0.1.1-experimental` 只在本地 `dist/` 构建，尚未上传 GitHub Releases；上一版 `v0.1.0-experimental` 仍在 GitHub Releases。`dist/` 里是 debug 证书签名的交付包（见“安装”），不是正式商店发布包；不要公开分发这些 debug 签名产物。
+- APK 构建于 2026-12-23 00:36（含 0.1.1 的跨进程尝试记录/日志快照、F-8 自测与 Mock 构建整合）；release 97,762 字节、debug 215,037 字节、mock 216,157 字节；`mock-target` APK 构建于 2026-12-21 18:55、155,656 字节（该模块本轮未改动）。如果你要核对产物，请以 `dist/SHA256SUMS.txt` 和实际构建时间为准，或直接按本仓库源码重新构建。
 
 离线协议自测（不需要蓝牙或设备）：
 
@@ -302,18 +343,20 @@ app/build/outputs/apk/release/app-release.apk
 $jdk = "$env:USERPROFILE\android-build-env\jdk\jdk17.0.21_0"
 New-Item -ItemType Directory -Force out | Out-Null
 & "$jdk\bin\javac.exe" -encoding UTF-8 -d out `
-  (Get-ChildItem app\src\main\java\com\papermo\nearbyerase\protocol\*.java).FullName `
+  (Get-ChildItem app\src\main\java\com\papermo\nearbyerase\protocol\*.java, `
+                app\src\main\java\com\papermo\nearbyerase\state\*.java).FullName `
   tools\ProtocolSelfTest.java
 & "$jdk\bin\java.exe" '-Dfile.encoding=UTF-8' -cp out ProtocolSelfTest
 ```
 
-预期最后一行是 `87 passed, 0 failed`。测试覆盖与证据分级见 [docs/PROTOCOL.md](docs/PROTOCOL.md)。
+预期最后一行是 `122 passed, 0 failed`（0.1.0 为 87 项；0.1.1 新增 35 项）。Mock 回环测试（`mock-target/tools/MockLoopbackTest.java`，预期 `77 passed, 0 failed`）的编译命令见 [mock-target/README.md](mock-target/README.md)。测试覆盖与证据分级见 [docs/PROTOCOL.md](docs/PROTOCOL.md) §10 与 §14。
 
 ## 协议与实现
 
 ```
 app/src/main/java/com/papermo/nearbyerase/
-  MainActivity.java            扫描、候选、L2CAP 连接、两阶段 UI、确认弹窗、超时、日志
+  MainActivity.java            扫描、候选、L2CAP 连接、两阶段 UI、确认弹窗、超时、日志、尝试记录横幅
+  state/AttemptRecord.java     最近一次抹除尝试的摘要（纯 Java）：编码/解码、阻断策略、脱敏
   protocol/
     NearbySession.java         M1–M4、HKDF、加密帧、BasicConfig 复核、单次 EACS 与结果分类
     Srp.java                   SRP-6a 客户端（3072-bit、g=5、SHA-512）
@@ -323,11 +366,12 @@ app/src/main/java/com/papermo/nearbyerase/
     Tlv8.java                  TLV8 分片与严格解析
     BasicConfig.java           五字段门禁与全字段展示
     Hex.java / ProtocolException.java
-tools/ProtocolSelfTest.java    离线测试 + 模拟设备对端
-docs/PROTOCOL.md               协议细节、证据分级、离线测试覆盖、待实机确认清单
+mock-target/                   无 Apple 设备用的“假目标”安卓 App（:mock-target，含自己的 README 与 MockLoopbackTest）
+tools/ProtocolSelfTest.java    离线测试 + 模拟设备对端（122 项）
+docs/PROTOCOL.md               协议细节、证据分级、离线测试覆盖、待实机确认清单、§14 0.1.1 变更
 docs/MACBOOK-2014.md           2014 MacBook Air 的兼容性结论
 docs/independent-review.md     独立静态复核（14:05 快照 + 修复后复核）与 F-1～F-10、N-1～N-6、T-1～T-9
-dist/                          交付 APK、源码包与 SHA256SUMS（debug 证书签名）
+dist/                          交付 APK（正式 release/debug、mock、mock-target）、源码包与 SHA256SUMS
 CONTRIBUTING.md                参与贡献 / Fork & PR 指南
 LICENSE                        MIT License（本工程代码与文档）
 ```
@@ -351,7 +395,7 @@ LICENSE                        MIT License（本工程代码与文档）
 
 1. 先开 issue 简述问题与证据；协议/安全改动先讨论再写。
 2. **不要削弱安全设计**：发送前重读并审计 BasicConfig、勾选 + 输入 `ERASE`、每轮扫描最多一次 EACS、不自动重试、不自动选目标、不发兜底命令、不绕过配对/激活锁——这些默认不改。
-3. 协议/门禁改动请补离线测试并贴结果；当前基线 `87 passed, 0 failed`。
+3. 协议/门禁改动请补离线测试并贴结果；当前基线 `122 passed, 0 failed`（Mock 回环 77 项另计）。
 4. **隐私红线**：不要提交真实 BLE 地址/UUID、六位码、UDID/ECID/序列号、Apple ID/邮箱、未脱敏日志/截图、Apple 固件或私有框架二进制。
 5. 证据等级沿用 [docs/PROTOCOL.md](docs/PROTOCOL.md)：公开/反编译、上游实机、本工程离线、本工程真机、待确认。**“能配对/读配置”不等于“能抹除”**，没真机验证就直说。
 6. 提交 PR 即表示同意你的贡献按 MIT License 发布；不要提交来源/许可不明的代码。
@@ -382,4 +426,14 @@ LICENSE                        MIT License（本工程代码与文档）
 
 ---
 
-最后更新：2026-12-21（含审查后修复与复核说明；公开仓库，MIT 许可，欢迎 fork / 提 PR）。版本与上游状态可能变化；涉及设备操作前请以你眼前的屏幕和最新文档为准。
+## 0.1.1 更新记录（2026-12-23）
+
+- **F-1 跨进程尝试记录**：新增 `state/AttemptRecord.java` 与 `MainActivity` 横幅/弹窗。点下“发送抹除命令”时先落盘 `IN_PROGRESS` 记录（`commit()`），`finishErase` 更新为 `SUCCESS/FAILURE/UNKNOWN/NOT_SENT`；重开 App 后除 `NOT_SENT` 外锁定新的扫描/配对/抹除，需在横幅弹窗显式“已确认设备状态，解锁”（仅本次运行有效）。解锁后、非锁定状态下可“清除记录”。
+- **F-6 日志快照**：进入抹除流程及 `finishErase` 时保存最近 120 行日志（≤12000 字符）到同一私有 SharedPreferences；重开 App 自动恢复到日志区并加分隔行。普通运行日志仍只在内存。
+- **F-8 断言补齐**：`tools/ProtocolSelfTest.java` 增加 `testAuditEdgeCases`（6 项：OPACK 重复键取首值、SRP salt > 64 拒绝、`NeRDVersionKey` 必须整数 2）、`testAttemptRecord`（23 项编码/解码/阻断策略/脱敏/时间格式断言）、`testSessionSkipsControlNoiseInEncryptedPhase`（6 项：加密阶段在 BasicConfig 响应与 EACS 状态前插入 NOOP + PS_CONFIG）；自测 87 → 122 项，全部通过。
+- **Mock 双机测试整合**：根 README 新增“无 Apple 设备：双机 Mock 测试”章节；`dist/` 新增 `NearbyErase-0.1.1-experimental-mock.apk` 与 `NearbyMockTarget-0.1.0-mock.apk`；应用版本 `0.1.1-experimental`（versionCode 2）；日志首行的版本字符串改用 `BuildConfig.VERSION_NAME`（去掉硬编码的 `BuildConfigVersion`）。
+- **验证**：`ProtocolSelfTest` 122/122，`MockLoopbackTest` 77/77；`:app:assembleDebug/assembleRelease/assembleMock`、`:app:lintDebug`、`:mock-target:assembleDebug`、`:mock-target:lintDebug` 均成功。**仍未做**：两台真机的 Mock 联调、0.1.1 在真机上的启动/UI 走查、任何真实 iPhone/iPad 连接。
+
+---
+
+最后更新：2026-12-23（0.1.1：F-1/F-6 持久化、F-8 断言、Mock 双机测试整合；公开仓库，MIT 许可，欢迎 fork / 提 PR）。版本与上游状态可能变化；涉及设备操作前请以你眼前的屏幕和最新文档为准。

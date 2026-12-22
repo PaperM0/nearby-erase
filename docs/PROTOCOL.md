@@ -7,7 +7,7 @@
 - 哪些只由本工程离线测试覆盖；
 - 哪些未知、需要真机或抓包确认。
 
-**本工程真机状态：没有。** 截至 2026-12-21，本工程没有连接过真实 iPhone / iPad，也没有真实的扫描、L2CAP 连接、Pair-Setup、BasicConfig 或 EACS 记录。下文的“已验证”如果没写“本工程”，都指上游或离线测试。
+**本工程真机状态：没有连接过真实 iPhone / iPad。** 截至 2026-12-21，本工程没有连接过真实 iPhone / iPad，也没有真实的扫描、L2CAP 连接、Pair-Setup、BasicConfig 或 EACS 记录。2026-12-23 补充：用户反馈 `0.1.0-experimental` APK 可在 Android 15 手机上正常打开（仅启动，不是功能/协议验证）。下文的“已验证”如果没写“本工程”，都指上游或离线测试。**0.1.1-experimental 的变更见 §14。**
 
 ## 1. 证据标签与来源
 
@@ -462,7 +462,7 @@ reviewer §9.3 列出 N-1～N-6 后，lead 又对最新代码做了以下处理�
 | N-5 | `readEncrypted` 跳过循环无单次上限 | 跳过 NOOP/PS_CONFIG 的循环限制为 `MAX_FRAMES_PER_STEP`（64）次，超限报错 |
 | N-6 | `finishErase` 未用当前 `watchdogFired` | `finishErase` 重算 `timedOutNow`（`timedOut` 与 `watchdogFired` 任一为真），用于 `UNKNOWN`/`NOT_SENT` 的分支与文案 |
 
-这些处理改变的是运行时/文案边界，不改变门禁与一次性逻辑；reviewer §9.6 已追加复核确认 N-1～N-6 已修复，N-4 的 token 校验为 §9.6 后追加（lead 自检）；仍未真机验证。F-8 四处修复仍未加入 87 项自测（reviewer 用临时探针验证过）；后续可补断言。
+这些处理改变的是运行时/文案边界，不改变门禁与一次性逻辑；reviewer §9.6 已追加复核确认 N-1～N-6 已修复，N-4 的 token 校验为 §9.6 后追加（lead 自检）；仍未真机验证。F-8 四处修复当时未加入 87 项自测（reviewer 用临时探针验证过）；**0.1.1 已补断言（§14，122 项），并新增跨进程 AttemptRecord（F-1/F-6）（§14，lead 自测，未经 reviewer 复核）**。
 
 ## 10. 离线测试
 
@@ -474,16 +474,19 @@ reviewer §9.3 列出 N-1～N-6 后，lead 又对最新代码做了以下处理�
 $jdk = "$env:USERPROFILE\android-build-env\jdk\jdk17.0.21_0"
 New-Item -ItemType Directory -Force out | Out-Null
 & "$jdk\bin\javac.exe" -encoding UTF-8 -d out `
-  (Get-ChildItem app\src\main\java\com\papermo\nearbyerase\protocol\*.java).FullName `
+  (Get-ChildItem app\src\main\java\com\papermo\nearbyerase\protocol\*.java, `
+                app\src\main\java\com\papermo\nearbyerase\state\*.java).FullName `
   tools\ProtocolSelfTest.java
 & "$jdk\bin\java.exe" '-Dfile.encoding=UTF-8' -cp out ProtocolSelfTest
 ```
 
-本次运行结果（JDK 17.0.21，Windows，2026-12-21；审查后修复版本，14:08 之后）：
+本次运行结果（JDK 17.0.21，Windows，2026-12-23；0.1.1 版本）：
 
 ```text
-87 passed, 0 failed
+122 passed, 0 failed
 ```
+
+（0.1.0 版本在 2026-12-21 的运行结果为 `87 passed, 0 failed`；0.1.1 追加的 35 项见 §10.2 表与 §14。）
 
 ### 10.2 覆盖范围
 
@@ -508,6 +511,14 @@ New-Item -ItemType Directory -Force out | Out-Null
 
 共 87 个断言，全部通过。
 
+**0.1.1 追加（2026-12-23）**：新增 35 个断言，共 **122 个断言，全部通过**：
+
+| 新增组 | 数量 | 内容 |
+| --- | --- | --- |
+| F-8 协议边界（`testAuditEdgeCases`） | 6 | OPACK 重复键保留首值；SRP salt 65 字节被拒；`NeRDVersionKey` 整数 `2` 通过、浮点 `2.0` 拒绝、字符串 `"2"` 拒绝 |
+| `AttemptRecord` 策略（`testAttemptRecord`） | 23 | `start()` 为 `IN_PROGRESS` 且阻断；`finish()` 写入终止阶段与时间戳；`SUCCESS/FAILURE/UNKNOWN` 阻断、`NOT_SENT` 不阻断；详情单行化/截断（≤160 字符、以 `…` 结尾）；空地址占位；`encode/decode` 无损往返；null/垃圾/未知阶段/非数字时间解码为 null；`finish(IN_PROGRESS)` 被拒；摘要时间/地址/阶段标签 |
+| 加密阶段控制帧噪声（`testSessionSkipsControlNoiseInEncryptedPhase`） | 6 | 对端在 BasicConfig 响应前与 EACS 状态事件前各插入 NOOP(1) + PS_CONFIG(8)（不加密、不占 nonce）；客户端仍通过门禁、收到 `REPORTED_SUCCESS`、EACS 恰好 1 次、BasicConfig 读取 2 次、对端无协议错误且线程干净退出 |
+
 独立复核另在临时目录写了 28 项补充测试（不在仓库内，覆盖“配对时配置通过、发送前重读变为不匹配 → 不发送”“同会话第二次 `eraseOnce()` 被拒”等），并用纯 Python 重算 SRP/HKDF、独立实现 RFC 8439 与 Java 输出逐字节比对，详见 [independent-review.md](independent-review.md) §5。这些是额外证据，不是真机验证。
 
 ### 10.3 测试没覆盖什么
@@ -523,7 +534,7 @@ New-Item -ItemType Directory -Force out | Out-Null
 
 SRP 向量（A / ClientProof / ServerProof / 共享密钥）与 HKDF-SHA512 向量曾用独立 Python 计算核对，期望值完整写在 `tools/ProtocolSelfTest.java` 里；如果要复核来源，可以参考上游 `erase-tool/tools` 中的 Python 脚本自行重算。
 
-注意：`MockPeer` 复用本工程的 `Crypto`/`Srp`/`Opack`/`FrameCodec`，属于同源往返；独立复核的 Python 交叉验证与 28 项补充测试提供额外独立证据（见 [independent-review.md](independent-review.md) §5）。审查后修复的 `operationToken`/`rescanRequired`/生命周期逻辑（F-2/F-3/F-5/F-7）不在 87 项自测内，已由 reviewer §9 复核；F-8 四处修复也尚未加入自测（临时探针验证）；N-1～N-6 为 §9 后追加修改，已由 reviewer §9.6 追加复核；N-4 的 token 校验为 §9.6 后追加（lead 自检）。上述均仍需运行时/真机验证。
+注意：`MockPeer` 复用本工程的 `Crypto`/`Srp`/`Opack`/`FrameCodec`，属于同源往返；独立复核的 Python 交叉验证与 28 项补充测试提供额外独立证据（见 [independent-review.md](independent-review.md) §5）。审查后修复的 `operationToken`/`rescanRequired`/生命周期逻辑（F-2/F-3/F-5/F-7）不在原 87 项自测内，已由 reviewer §9 复核；F-8 四处修复当时未加入自测（临时探针验证），**0.1.1 已加入**（见上表与 §14）；N-1～N-6 为 §9 后追加修改，已由 reviewer §9.6 追加复核；N-4 的 token 校验为 §9.6 后追加（lead 自检）。上述均仍需运行时/真机验证。**0.1.1 新增的 `AttemptRecord` 只测试纯 Java 策略类；`MainActivity` 里 SharedPreferences 的读写、横幅/弹窗与锁定交互不在 JVM 自测内（仅编译、lint 与代码核对）。**
 
 ## 11. 待实机确认清单
 
@@ -541,7 +552,7 @@ SRP 向量（A / ClientProof / ServerProof / 共享密钥）与 HKDF-SHA512 向�
 10. **非 EACS 假设**：`NeRDSupportsEACS=false` 不拦截命令，只是上游特定固件/单例观察；其它版本是否同样如此未知。
 11. **MacBook 2014 / OCLP**：Intel + BCM20702 + L2CAP CoC、Sonoma/Sequoia/Tahoe 下的 SetupKit 私有 API 兼容性；详见 [MACBOOK-2014.md](MACBOOK-2014.md)。
 12. **上游 Android 实机验证的矛盾（T-1）**：`erase-tool` README/VALIDATION 与 Android 源文件注释互相矛盾，需要上游作者或原始记录澄清；不能当成本工程 Android 传输的已验证依据。
-13. **审查后修复项的复核**：F-2/F-3/F-4/F-5/F-7/F-9 已按 14:07–14:08 代码修复并由 reviewer §9 复核确认；F-8/F-10 部分修复；N-1～N-6 在 §9 后进一步处理，并由 reviewer §9.6 追加复核确认；N-4 的 token 校验为 §9.6 后追加（lead 自检）。F-1/F-6 的边界需要在真实进程生命周期/设备上确认操作影响（尤其是 UNKNOWN 后重开再试的风险）。
+13. **审查后修复项的复核**：F-2/F-3/F-4/F-5/F-7/F-9 已按 14:07–14:08 代码修复并由 reviewer §9 复核确认；F-8/F-10 部分修复；N-1～N-6 在 §9 后进一步处理，并由 reviewer §9.6 追加复核确认；N-4 的 token 校验为 §9.6 后追加（lead 自检）。F-1/F-6 已在 0.1.1 做了跨进程记录与日志快照（§14，lead 自测，未经独立复核），仍需要在真实进程生命周期/设备上确认操作影响（尤其是 UNKNOWN 后解锁再试的风险）。
 
 ## 12. 证据总表
 
@@ -562,7 +573,7 @@ SRP 向量（A / ClientProof / ServerProof / 共享密钥）与 HKDF-SHA512 向�
 | `EACS=false` 不拦截（假设） | 是（特定固件研究） | 单例 | 不适用（按假设实现） | 无 | 其它固件/版本 |
 | 设备侧擦除/重启/保版本 | 是（研究/状态机） | 个别案例 | 不适用 | 无 | 通用性 |
 | 每轮一次/不重试/结果未知 | 本工程策略 | 上游建议不重试 | 是 | 无 | 真机超时与恢复行为 |
-| 一次性/持久化/取消竞态（F-1/F-2/F-3） | 本工程策略 | 上游建议不重试 | 审查快照发现；F-2/F-3 审查后已修复（§9 确认）；F-1 保留；N-1～N-6 §9 后进一步处理（§9.6 确认；N-4 token 校验为 §9.6 后追加）；不在 87 项自测内 | 无 | 运行时/进程重建验证 |
+| 一次性/持久化/取消竞态（F-1/F-2/F-3） | 本工程策略 | 上游建议不重试 | 审查快照发现；F-2/F-3 审查后已修复（§9 确认）；F-1 原保留，0.1.1 已加跨进程 AttemptRecord（§14，lead 自测）；N-1～N-6 §9 后进一步处理（§9.6 确认；N-4 token 校验为 §9.6 后追加）；原 87 项自测不含 MainActivity，0.1.1 的 122 项仅覆盖纯 Java AttemptRecord 策略 | 无 | 运行时/进程重建验证 |
 | 180s / 120s 超时 | 本工程策略 | 上游 120s 总超时 | 代码核对 | 无 | 实际耗时 |
 
 > 本表的“上游实机”默认指 C/macOS 参考或 `nearby-recovery-eacs` 的 macOS SetupKit 路径；Android 参考的实机说法受 §3.2/T-1 影响，未定论。reviewer §9 已复核确认 F-2/F-3/F-4/F-5/F-7/F-9 已修复、F-8/F-10 部分修复、F-1/F-6 开放；N-1～N-6 为 §9 后追加处理，reviewer §9.6 追加复核确认；N-4 token 校验为 §9.6 后追加（lead 自检）。
@@ -577,6 +588,33 @@ SRP 向量（A / ClientProof / ServerProof / 共享密钥）与 HKDF-SHA512 向�
 - [Apple：Activation Lock](https://support.apple.com/en-us/108794)
 - 上游 RESEARCH 引用的公开反编译：[NeRDTapToManager.mm（26.1）](https://github.com/EthanArbuckle/iPhone18-3_26.1_23B85_Restore/blob/90aa0cfe59d9682b4265e1354c8b19ec3c7823ab/usr/libexec/nerd/NeRDTapToManager.mm#L1867)、[RecoverDeviceUI（18.2）](https://github.com/EthanArbuckle/iPhone17-1_18.2_22C152_Restore/blob/main/Applications/RecoverDeviceUI.app/RecoverDeviceUIExtensionRemoteViewController.m)、[SKSetupClient（18.2）](https://github.com/EthanArbuckle/iPhone17-1_18.2_22C152_Restore/blob/main/System/Library/PrivateFrameworks/SetupKit.framework/SKSetupClient.m)
 
+## 14. 0.1.1-experimental 变更（2026-12-23，lead 自测，未经独立复核）
+
+0.1.1 只改客户端状态持久化、构建/测试与文档；**协议帧格式、密码学、BasicConfig 门禁、EACS 消息均未改动**（`app/src/main/java/com/papermo/nearbyerase/protocol/` 包内没有改动任何文件）。
+
+### 14.1 F-1：跨进程尝试记录与重启锁定
+
+- **新类** `state/AttemptRecord.java`（纯 Java）：字段 `startedAt`、`finishedAt`、`address`、`phase`（`IN_PROGRESS / SUCCESS / FAILURE / UNKNOWN / NOT_SENT`）、`detail`（≤160 字符、单行）。`encode()/decode()` 为 6 行纯文本（`v1`），`decode` 对 null/损坏/未知阶段/非法时间返回 null 而不抛异常。不保存验证码、密钥、SRP 证明或协议负载。
+- **写入时机**（`MainActivity`）：
+  1. `startErase()`（用户勾选 + 输入 `ERASE` 并点“发送抹除命令”之后、worker 启动之前）：`AttemptRecord.start()` → `SharedPreferences.commit()` 写 `IN_PROGRESS`，并写入 `attempt history`。即使进程在此后任何时刻被杀/崩溃，下次启动也按“可能已送达”处理。
+  2. `finishErase()` 各结果分支：`REPORTED_SUCCESS → SUCCESS`；`REPORTED_FAILURE → FAILURE`；`UNKNOWN`（含命令发送后异常/断线/超时）→ `UNKNOWN`；`NOT_SENT`（配置复核失败/发送前超时/异常，`attempted == false`）→ `NOT_SENT`。`finishErase` 若因 token 不匹配或 Activity 已销毁提前返回，记录保持 `IN_PROGRESS`（保守）。
+- **重启门禁**：`onCreate()` 读取 `nearby_erase_attempt_history` 的 `last_attempt`。若记录存在且 `isBlocking()`（除 `NOT_SENT` 外的全部阶段），顶部警示横幅显示“上次抹除尝试尚未确认：…”，并**拦截 `startScan()` / `startPairCheck()` / `confirmErase()`**（`ensureAttemptGate()`），弹窗要求用户点“已确认设备状态，解锁”。解锁只改内存标志；**每次重新启动都会再次要求确认**。`NOT_SENT` 不锁定，仅显示信息横幅。非锁定状态下弹窗提供“清除记录”（同时删记录与日志快照）；锁定状态下不提供清除按钮，避免绕过确认。
+- **实时状态不受影响**：本次运行内仍由原有 `lastCycleEacsAttempted` / `rescanRequired` / `phase` 状态机约束；启动横幅只展示上一次进程留下的记录；一旦本次运行进入抹除流程，横幅隐藏，`last_attempt` 被新记录覆盖。
+
+### 14.2 F-6：抹除流程日志快照
+
+- 进入抹除流程时与 `finishErase()` 结束时调用 `persistAttemptLog()`：取内存日志（`logLines`，上限 350 行）最后 ≤120 行、≤12000 字符，写入同一私有 SharedPreferences 的 `last_attempt_log`。
+- 下次 `onCreate()` 若存在记录与快照，清空内存日志后先插入分隔行“—— 上次会话保存的抹除流程日志（N 行）——”，再载入快照；界面日志区继续追加本次运行日志。`recordAttemptStart()` 会先删除旧快照。
+- 普通扫描/配对日志仍只在内存；不保存验证码。SharedPreferences 文件位于应用沙箱，`allowBackup=false` 且 `dataExtractionRules` 排除全部 cloud-backup / device-transfer 域。
+
+### 14.3 F-8 断言与 Mock 整合
+
+- `tools/ProtocolSelfTest.java`：新增 `testAuditEdgeCases`、`testAttemptRecord`、`testSessionSkipsControlNoiseInEncryptedPhase`（详见 §10.2 表）；自测编译需同时包含 `state/*.java`；总数 87 → **122 passed, 0 failed**（JDK 17，`-encoding UTF-8` / `-Dfile.encoding=UTF-8`）。`mock-target/tools/MockLoopbackTest.java` 仍为 **77 passed, 0 failed**。
+- Mock 构建（上游 turn 5 遗留工作，本轮完成验证与整合）：`app/build.gradle.kts` 的 `mock` buildType（applicationId 后缀 `.mock`、`MOCK_BUILD=true`、默认目标 PSM `0x0081`，可在界面改）；debug/release 固定 `0x82`；`mock-target` 模块提供安卓假目标（动态 PSM、固定码 `123456`、配置/EACS 场景快照）。完整说明见 [../mock-target/README.md](../mock-target/README.md) 与根 README“无 Apple 设备：双机 Mock 测试”。
+- 版本：`versionName 0.1.1-experimental`、`versionCode 2`；日志首行版本改用 `BuildConfig.VERSION_NAME`。
+- 构建验证（2026-12-23）：`:app:assembleDebug`、`:app:assembleRelease`、`:app:assembleMock`、`:app:lintDebug`、`:mock-target:assembleDebug`、`:mock-target:lintDebug` 均 `BUILD SUCCESSFUL`。
+- 复核状态：以上均未经过独立 reviewer 复核；`MainActivity` 的 SharedPreferences / 横幅 / 弹窗逻辑只做了代码核对与编译/lint，未在真机上执行。0.1.1 的 APK 尚未上传 GitHub Releases，仅在 `dist/`。
+
 ---
 
-最后更新：2026-12-21（含审查后修复、§9/§9.6 复核、N-1～N-6 与 N-4 token 校验）。协议结论只对应当前公开资料、本工程代码与离线测试；实机结果可能改变其中若干条，尤其是 §11。
+最后更新：2026-12-23（0.1.1：F-1/F-6 持久化、F-8 断言补齐、Mock 双机测试整合；0.1.1 变更为 lead 自测，未经独立复核）。协议结论只对应当前公开资料、本工程代码与离线测试；实机结果可能改变其中若干条，尤其是 §11。

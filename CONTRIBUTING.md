@@ -41,7 +41,7 @@
    - 增加 `NeRDCommandRecover` / 固件下载 / 系统更新 / 其它兜底命令；
    - 绕过配对验证、激活锁或 Apple 的权限模型；
    - 引入联网、遥测、分析 SDK、后台静默运行或保存验证码。
-4. **补测试**：协议/加密/帧/门禁改动请补 `tools/ProtocolSelfTest.java` 的离线断言，并贴运行结果。当前基线是 `87 passed, 0 failed`。
+4. **补测试**：协议/加密/帧/门禁改动请补 `tools/ProtocolSelfTest.java` 的离线断言，并贴运行结果。当前基线是 `122 passed, 0 failed`（0.1.1 起；Mock 回环 77 项另计）。
    ```powershell
    & "$env:USERPROFILE\android-build-env\jdk\jdk17.0.21_0\bin\javac.exe" -encoding UTF-8 -d out `
      (Get-ChildItem app\src\main\java\com\papermo\nearbyerase\protocol\*.java).FullName `

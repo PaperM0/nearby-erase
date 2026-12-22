@@ -69,6 +69,39 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
+            <!-- Shown only in the mock-test build; invisible in debug/release. -->
+            <TextView
+                android:id="@+id/mockBanner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_mock_banner"
+                android:clickable="true"
+                android:focusable="true"
+                android:lineSpacingExtra="2dp"
+                android:padding="11dp"
+                android:text="MOCK 测试版 · 目标 PSM 0x0082 (130) · 点此修改"
+                android:textColor="@color/accent"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <!-- Shown only when a persisted attempt record exists (F-1/F-6). -->
+            <TextView
+                android:id="@+id/attemptBanner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_warning"
+                android:clickable="true"
+                android:focusable="true"
+                android:lineSpacingExtra="2dp"
+                android:padding="12dp"
+                android:textColor="@color/text_warning"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
             <!-- Warning -->
             <LinearLayout
                 android:layout_width="match_parent"

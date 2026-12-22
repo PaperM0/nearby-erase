@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "NearbyErase"
 include(":app")
+include(":mock-target")

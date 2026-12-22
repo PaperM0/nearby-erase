@@ -17,6 +17,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -44,6 +45,7 @@ import android.widget.Toast;
 import com.papermo.nearbyerase.protocol.BasicConfig;
 import com.papermo.nearbyerase.protocol.NearbySession;
 import com.papermo.nearbyerase.protocol.ProtocolException;
+import com.papermo.nearbyerase.state.AttemptRecord;
 
 import java.io.IOException;
 import java.security.GeneralSecurityException;
@@ -51,7 +53,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.TimeZone;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -68,12 +72,22 @@ import java.util.concurrent.TimeUnit;
  * <p>The flow is deliberately two-stage: "Pair + check" never erases. Erase
  * requires a held session that passed the BasicConfig gate, plus a type-to-
  * confirm dialog. EACS is sent at most once per scan cycle; after any attempt
- * the user must rescan before pairing again.
+ * the user must rescan before pairing again. The attempt summary and the log
+ * tail are persisted app-privately (F-1/F-6): after a restart a blocking record
+ * (IN_PROGRESS / SUCCESS / FAILURE / UNKNOWN) locks new scans until the person
+ * explicitly confirms the device state in the banner dialog.
  */
 public final class MainActivity extends Activity {
     private static final int REQUEST_BLE_PERMISSIONS = 1001;
     private static final long PAIR_TIMEOUT_MS = 180_000L;
     private static final long ERASE_TIMEOUT_MS = 120_000L;
+
+    /** App-private attempt history (F-1/F-6): no backup, cleared from the banner dialog. */
+    private static final String ATTEMPT_PREFS = "nearby_erase_attempt_history";
+    private static final String KEY_ATTEMPT = "last_attempt";
+    private static final String KEY_ATTEMPT_LOG = "last_attempt_log";
+    private static final int MAX_PERSISTED_LOG_LINES = 120;
+    private static final int MAX_PERSISTED_LOG_CHARS = 12_000;
 
     private static final int COLOR_BG = 0xFF080C11;
     private static final int COLOR_CARD = 0xFF0F1621;
@@ -135,6 +149,17 @@ public final class MainActivity extends Activity {
     private boolean rescanRequired;
     private boolean configReauditPending;
     private volatile int operationToken;
+    /** Production/debug always use 0x82; only the mock build can change this. */
+    private volatile int targetPsm = NearbySession.PSM;
+    private TextView mockBanner;
+
+    /** Last attempt loaded from the previous process; blocks new scans until acknowledged. */
+    private AttemptRecord previousAttempt;
+    private boolean previousAttemptAcknowledged = true;
+    /** Attempt started in this process (null before the first erase confirmation). */
+    private AttemptRecord activeAttempt;
+    private SharedPreferences attemptPrefs;
+    private TextView attemptBanner;
 
     private TextView statusBadge;
     private TextView targetSummary;
@@ -164,10 +189,25 @@ public final class MainActivity extends Activity {
         bindViews();
         bluetoothAdapter = adapterSafely();
         requestBlePermissionsIfNeeded();
+        attemptPrefs = getSharedPreferences(ATTEMPT_PREFS, Context.MODE_PRIVATE);
+        loadPreviousAttempt();
         updateUi();
-        log("实验版 " + BuildConfigVersion.NAME + "：只用于自有设备，请先确认目标与备份。");
+        log("实验版 " + BuildConfig.VERSION_NAME + "：只用于自有设备，请先确认目标与备份。");
         log("协议：BLE L2CAP PSM 0x82 + Pair-Setup（SRP-3072）+ ChaCha20-Poly1305。");
         log("日志会包含设备地址；对外分享前请自行脱敏。");
+        if (previousAttempt != null) {
+            log("检测到上次抹除尝试记录：" + previousAttempt.summaryLine(TimeZone.getDefault()) + "。");
+            if (previousAttempt.isBlocking() && !previousAttemptAcknowledged) {
+                log("新的扫描已锁定：请先点上方横幅，确认设备状态后再解锁。");
+            }
+        }
+        updateAttemptBanner();
+        if (BuildConfig.MOCK_BUILD) {
+            mockBanner.setVisibility(View.VISIBLE);
+            updateMockBanner();
+            mockBanner.setOnClickListener(v -> showMockPsmDialog());
+            log("MOCK 测试版：只用于连接另一台安卓上的 Nearby Mock Target；不会擦除真实设备。");
+        }
     }
 
     @Override
@@ -212,12 +252,15 @@ public final class MainActivity extends Activity {
         configText = findViewById(R.id.configText);
         logView = findViewById(R.id.logView);
         logScroll = findViewById(R.id.logScroll);
+        mockBanner = findViewById(R.id.mockBanner);
+        attemptBanner = findViewById(R.id.attemptBanner);
 
         scanButton.setOnClickListener(v -> toggleScan());
         pairButton.setOnClickListener(v -> startPairCheck());
         eraseButton.setOnClickListener(v -> confirmErase());
         disconnectButton.setOnClickListener(v -> cancelOrDisconnect());
         findViewById(R.id.copyLogButton).setOnClickListener(v -> copyLog());
+        if (attemptBanner != null) attemptBanner.setOnClickListener(v -> showAttemptDialog());
     }
 
     // ------------------------------------------------------------------ permissions / bluetooth
@@ -404,6 +447,7 @@ public final class MainActivity extends Activity {
     @SuppressLint("MissingPermission") // ensureBluetoothReady() checks BLUETOOTH_SCAN/CONNECT (or FINE on <=30)
     private void startScan() {
         if (isBusy()) return;
+        if (!ensureAttemptGate()) return;
         if (!ensureBluetoothReady()) return;
         if (sessionHeld) closeHeldSession(true);
         stopScanInternal();
@@ -611,6 +655,7 @@ public final class MainActivity extends Activity {
 
     private void startPairCheck() {
         if (isBusy() || sessionHeld || selectedDevice == null) return;
+        if (!ensureAttemptGate()) return;
         if (lastCycleEacsAttempted) {
             toast("上一轮已尝试发送过抹除命令；请重新扫描后再配对");
             log("上一轮已尝试过 EACS；为避免重复操作，必须先重新扫描。");
@@ -624,6 +669,7 @@ public final class MainActivity extends Activity {
         if (!ensureBluetoothReady()) return;
         final BluetoothDevice device = selectedDevice;
         final String address = selectedAddress;
+        final int psm = targetPsm;
         stopScanInternal();
         closeHeldSession(true);
         operationCancelled = false;
@@ -632,19 +678,19 @@ public final class MainActivity extends Activity {
         configReauditPending = false;
         final int token = ++operationToken;
         setState(Phase.CONNECTING, "连接中", COLOR_AMBER_DARK, COLOR_AMBER,
-                "正在连接 " + address + "（BLE L2CAP PSM 0x82）…");
-        log("连接指定候选 " + address + "；不使用自动选择。");
+                "正在连接 " + address + String.format(Locale.US, "（BLE L2CAP PSM 0x%04X）…", psm));
+        log(String.format(Locale.US, "连接指定候选 %s；PSM 0x%04X（%d）；不使用自动选择。", address, psm, psm));
         armWatchdog(PAIR_TIMEOUT_MS, 180);
-        new Thread(() -> pairWorker(device, token), "nearby-pair").start();
+        new Thread(() -> pairWorker(device, token, psm), "nearby-pair").start();
     }
 
     @SuppressLint("MissingPermission") // ensureBluetoothReady() before start; SecurityException handled below
-    private void pairWorker(BluetoothDevice device, int token) {
+    private void pairWorker(BluetoothDevice device, int token, int psm) {
         BluetoothSocket socket = null;
         NearbySession session = null;
         try {
             if (!hasBlePermissions()) throw new IOException("缺少蓝牙权限");
-            socket = device.createInsecureL2capChannel(NearbySession.PSM);
+            socket = device.createInsecureL2capChannel(psm);
             operationSocket = socket;
             if (operationCancelled || watchdogFired) throw new IOException("已取消");
             log("正在打开 L2CAP 通道…");
@@ -771,6 +817,7 @@ public final class MainActivity extends Activity {
 
     private void confirmErase() {
         if (isBusy() || !sessionHeld || heldSession == null || heldConfig == null || !heldConfig.audited) return;
+        if (!ensureAttemptGate()) return;
         final String target = selectedAddress == null ? "(未知地址)" : selectedAddress;
 
         LinearLayout box = new LinearLayout(this);
@@ -859,9 +906,14 @@ public final class MainActivity extends Activity {
         configReauditPending = true;
         renderConfig();
         final int token = ++operationToken;
+        // F-1: persist BEFORE the worker can write anything, so a kill or crash
+        // at any later point leaves an IN_PROGRESS record that locks new scans
+        // on the next launch until the person confirms the device state.
+        recordAttemptStart(selectedAddress == null ? AttemptRecord.UNKNOWN_ADDRESS : selectedAddress);
         setState(Phase.ERASING, "抹除中", COLOR_RED_DARK, COLOR_RED,
                 "正在复核配置；通过后才发送唯一一次 EACS 命令，请等待设备回报。");
         log("用户已确认。重读配置后将发送唯一一次 EACS 命令。");
+        persistAttemptLog();
         armWatchdog(ERASE_TIMEOUT_MS, 120);
         new Thread(() -> eraseWorker(session, socket, token), "nearby-erase").start();
     }
@@ -918,12 +970,14 @@ public final class MainActivity extends Activity {
                     log("设备回报：EACS 标记成功。");
                     setState(Phase.DONE, "标记成功", COLOR_GREEN_DARK, COLOR_GREEN,
                             "设备报告 EACS 标记成功；等待设备重启并完成擦除。不要重复尝试，最终以设备屏幕与系统版本为准。");
+                    recordAttemptFinished(AttemptRecord.PHASE_SUCCESS, "设备回报 NeRDStateEACSSuccess（EACS 标记成功）");
                     showOutcomeDialog("抹除标记成功", "设备已回报 EACS 标记成功。\n\n接下来设备会自行擦除并重启，请勿重复发送。最终是否完成、系统版本是否保留，以设备重启后的实际状态为准。");
                     break;
                 case REPORTED_FAILURE:
                     log("设备报告 EACS 失败：" + result.message);
                     setState(Phase.FAILED, "设备报告失败", COLOR_RED_DARK, COLOR_RED,
                             "设备报告 EACS 失败，未发送兜底命令。请停止并记录现象；不要连续重试。");
+                    recordAttemptFinished(AttemptRecord.PHASE_FAILURE, result.message);
                     showOutcomeDialog("抹除未完成", "设备报告 EACS 失败。\n\n未发送任何兜底命令。请停止操作并记录设备现象；不要连续重试。如需再次尝试，请重新扫描并重新配对。");
                     break;
                 case UNKNOWN:
@@ -933,6 +987,7 @@ public final class MainActivity extends Activity {
                     log("抹除结果未知：" + unknownMessage);
                     setState(Phase.UNKNOWN, "结果未知", COLOR_AMBER_DARK, COLOR_AMBER,
                             "命令可能已送达设备，但未收到明确状态。请等待设备反应，切勿重试；必要时断开并记录日志。");
+                    recordAttemptFinished(AttemptRecord.PHASE_UNKNOWN, unknownMessage);
                     showOutcomeDialog("结果未知，不要重试", unknownMessage + "\n\n请等待设备反应。不要重复发送；如需再次尝试，请重新扫描并重新配对。");
                     break;
                 case NOT_SENT:
@@ -943,8 +998,10 @@ public final class MainActivity extends Activity {
                     log("未发送抹除命令：" + notSent);
                     setState(Phase.FAILED, "未发送", COLOR_AMBER_DARK, COLOR_AMBER,
                             notSent + " 没有发送任何抹除命令。");
+                    recordAttemptFinished(AttemptRecord.PHASE_NOT_SENT, notSent);
                     break;
             }
+            persistAttemptLog();
             updateUi();
             return;
         }
@@ -954,17 +1011,21 @@ public final class MainActivity extends Activity {
             log("抹除命令可能已发送，但流程中断：" + message);
             setState(Phase.UNKNOWN, "结果未知", COLOR_AMBER_DARK, COLOR_AMBER,
                     "命令可能已送达设备，但连接中断；请等待设备反应，切勿重试。");
+            recordAttemptFinished(AttemptRecord.PHASE_UNKNOWN, "命令发送后流程中断：" + message);
             showOutcomeDialog("结果未知，不要重试", "抹除流程在命令发送后中断：" + message
                     + "\n\n命令可能已经送达设备。请等待设备反应，不要重复发送。");
         } else if (timedOutNow) {
             log("抹除前检查超时，未发送抹除命令。");
             setState(Phase.FAILED, "超时", COLOR_AMBER_DARK, COLOR_AMBER,
                     "等待超时，未发送抹除命令。请重新扫描后再试。");
+            recordAttemptFinished(AttemptRecord.PHASE_NOT_SENT, "抹除前检查超时，未发送抹除命令");
         } else {
             log("抹除前检查失败，未发送抹除命令：" + message);
             setState(Phase.FAILED, "未发送", COLOR_RED_DARK, COLOR_RED,
                     "抹除前检查失败，未发送抹除命令：" + message);
+            recordAttemptFinished(AttemptRecord.PHASE_NOT_SENT, "抹除前检查失败，未发送：" + message);
         }
+        persistAttemptLog();
         updateUi();
     }
 
@@ -975,6 +1036,231 @@ public final class MainActivity extends Activity {
                 .setMessage(message)
                 .setPositiveButton("知道了", null)
                 .show();
+    }
+
+    // ------------------------------------------------------------------ attempt history (F-1 / F-6)
+
+    /**
+     * Loads the last persisted attempt and its log snapshot from a previous
+     * process. A blocking record (IN_PROGRESS / SUCCESS / FAILURE / UNKNOWN)
+     * locks new scans until the person explicitly confirms the device state.
+     */
+    private void loadPreviousAttempt() {
+        if (attemptPrefs == null) return;
+        previousAttempt = AttemptRecord.decode(attemptPrefs.getString(KEY_ATTEMPT, null));
+        previousAttemptAcknowledged = previousAttempt == null || !previousAttempt.isBlocking();
+        String savedLog = attemptPrefs.getString(KEY_ATTEMPT_LOG, null);
+        if (previousAttempt != null && savedLog != null && !savedLog.isEmpty()) {
+            String[] lines = savedLog.split("\n");
+            ArrayList<String> restored = new ArrayList<>();
+            for (String line : lines) {
+                if (line != null && !line.isEmpty()) restored.add(line);
+            }
+            synchronized (logLock) {
+                logLines.clear();
+                if (!restored.isEmpty()) {
+                    logLines.add("—— 上次会话保存的抹除流程日志（" + restored.size() + " 行）——");
+                    logLines.addAll(restored);
+                }
+                while (logLines.size() > 350) logLines.remove(0);
+            }
+        }
+    }
+
+    private boolean ensureAttemptGate() {
+        if (previousAttempt != null && previousAttempt.isBlocking() && !previousAttemptAcknowledged) {
+            toast("上次抹除尝试尚未确认，请先确认设备状态");
+            log("操作被拦截：上次抹除尝试（" + previousAttempt.phaseLabel() + "）尚未确认。");
+            showAttemptDialog();
+            return false;
+        }
+        return true;
+    }
+
+    private void recordAttemptStart(String address) {
+        activeAttempt = AttemptRecord.start(address, System.currentTimeMillis());
+        // The live attempt replaces the startup banner; prefs now describe this attempt.
+        previousAttempt = null;
+        previousAttemptAcknowledged = true;
+        if (attemptPrefs != null) {
+            attemptPrefs.edit().putString(KEY_ATTEMPT, activeAttempt.encode()).commit();
+            attemptPrefs.edit().remove(KEY_ATTEMPT_LOG).apply();
+        }
+        updateAttemptBanner();
+    }
+
+    private void recordAttemptFinished(String phase, String detail) {
+        if (activeAttempt == null) return;
+        activeAttempt = activeAttempt.finish(phase, detail, System.currentTimeMillis());
+        if (attemptPrefs != null) {
+            attemptPrefs.edit().putString(KEY_ATTEMPT, activeAttempt.encode()).commit();
+        }
+        updateAttemptBanner();
+    }
+
+    /** Saves the tail of the run log for the current erase attempt only (max 120 lines). */
+    private void persistAttemptLog() {
+        if (attemptPrefs == null) return;
+        String snapshot;
+        synchronized (logLock) {
+            int from = Math.max(0, logLines.size() - MAX_PERSISTED_LOG_LINES);
+            snapshot = String.join("\n", logLines.subList(from, logLines.size()));
+        }
+        if (snapshot.length() > MAX_PERSISTED_LOG_CHARS) {
+            snapshot = snapshot.substring(snapshot.length() - MAX_PERSISTED_LOG_CHARS);
+        }
+        attemptPrefs.edit().putString(KEY_ATTEMPT_LOG, snapshot).apply();
+    }
+
+    private void updateAttemptBanner() {
+        if (attemptBanner == null) return;
+        AttemptRecord record = previousAttempt;
+        if (record == null) {
+            attemptBanner.setVisibility(View.GONE);
+            return;
+        }
+        boolean locked = record.isBlocking() && !previousAttemptAcknowledged;
+        String text = (locked ? "⚠ 上次抹除尝试尚未确认：" : "上次抹除尝试：")
+                + record.summaryLine(TimeZone.getDefault())
+                + (locked ? "\n点此查看并确认设备状态后才能开始新的扫描" : "\n点此查看详情");
+        attemptBanner.setText(text);
+        attemptBanner.setTextColor(locked ? COLOR_AMBER : COLOR_TEXT_MUTED);
+        attemptBanner.setBackgroundResource(locked ? R.drawable.bg_warning : R.drawable.bg_card);
+        attemptBanner.setVisibility(View.VISIBLE);
+    }
+
+    private void showAttemptDialog() {
+        AttemptRecord record = previousAttempt;
+        if (record == null || destroyed || isFinishing()) return;
+        final boolean locked = record.isBlocking() && !previousAttemptAcknowledged;
+        StringBuilder message = new StringBuilder();
+        message.append(record.guidance()).append("\n\n");
+        message.append("时间：").append(AttemptRecord.formatTime(record.startedAt, TimeZone.getDefault()));
+        if (record.finishedAt > 0) {
+            message.append("（结束 ").append(AttemptRecord.formatTime(record.finishedAt, TimeZone.getDefault())).append("）");
+        }
+        message.append("\n目标：").append(record.address);
+        message.append("\n阶段：").append(record.phaseLabel());
+        if (!record.detail.isEmpty()) message.append("\n详情：").append(record.detail);
+        message.append("\n\n该记录只保存在本机应用私有存储中，不含验证码或密钥。");
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle("上次抹除尝试记录")
+                .setMessage(message.toString())
+                .setPositiveButton(locked ? "已确认设备状态，解锁" : "知道了", null)
+                .setNegativeButton(locked ? "暂不解锁" : "关闭", null);
+        if (!locked) builder.setNeutralButton("清除记录", (d, w) -> confirmClearAttemptRecord());
+        AlertDialog dialog = builder.create();
+        dialog.setOnShowListener(d -> dialog.getButton(DialogInterface.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    if (locked) {
+                        previousAttemptAcknowledged = true;
+                        updateAttemptBanner();
+                        log("用户已确认上次抹除尝试的设备状态；新的扫描/配对已解锁（记录仍保留）。");
+                        toast("已解锁；请先确认设备状态再决定是否继续");
+                    }
+                    dialog.dismiss();
+                }));
+        dialog.show();
+    }
+
+    private void confirmClearAttemptRecord() {
+        if (destroyed || isFinishing()) return;
+        new AlertDialog.Builder(this)
+                .setTitle("清除上次抹除尝试记录？")
+                .setMessage("将删除本机保存的上次尝试摘要（时间、地址、结果）和日志快照。设备上的实际状态不会因此改变。")
+                .setPositiveButton("清除", (d, w) -> {
+                    previousAttempt = null;
+                    previousAttemptAcknowledged = true;
+                    activeAttempt = null;
+                    if (attemptPrefs != null) {
+                        attemptPrefs.edit().remove(KEY_ATTEMPT).remove(KEY_ATTEMPT_LOG).apply();
+                    }
+                    updateAttemptBanner();
+                    log("已清除上次抹除尝试记录与日志快照。");
+                    toast("已清除本机记录");
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    // ------------------------------------------------------------------ mock build only
+
+    private void updateMockBanner() {
+        if (mockBanner == null) return;
+        mockBanner.setText(String.format(Locale.US,
+                "MOCK 测试版 · 目标 PSM 0x%04X (%d) · 点此修改", targetPsm, targetPsm));
+    }
+
+    private void showMockPsmDialog() {
+        if (isBusy()) {
+            toast("操作进行中，不能修改 PSM");
+            return;
+        }
+        if (sessionHeld) {
+            toast("请先断开当前配对再修改 PSM");
+            return;
+        }
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(22), dp(8), dp(22), dp(4));
+
+        TextView hint = new TextView(this);
+        hint.setText("填另一台安卓上 Nearby Mock Target 显示的动态 PSM。\n支持十进制（如 129）或十六进制（如 0x0081）。\n正式版/调试版固定使用 Apple 的 0x0082，只有 MOCK 测试版能改这个值。");
+        hint.setTextColor(COLOR_TEXT_MUTED);
+        hint.setTextSize(12f);
+        hint.setLineSpacing(dp(2), 1f);
+        box.addView(hint);
+
+        final EditText input = new EditText(this);
+        input.setText(String.valueOf(targetPsm));
+        input.setTextColor(COLOR_TEXT_MAIN);
+        input.setTextSize(18f);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT);
+        input.setBackgroundResource(R.drawable.bg_edit);
+        input.setPadding(dp(12), dp(12), dp(12), dp(12));
+        LinearLayout.LayoutParams inputParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        inputParams.topMargin = dp(10);
+        box.addView(input, inputParams);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Mock 测试：目标 PSM")
+                .setView(box)
+                .setPositiveButton("确定", null)
+                .setNegativeButton("取消", null)
+                .create();
+        dialog.setOnShowListener(d -> dialog.getButton(DialogInterface.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    int parsed = parsePsm(input.getText().toString());
+                    if (parsed <= 0) {
+                        input.setError("输入 1–65535 的十进制，或 0x 开头的十六进制");
+                        return;
+                    }
+                    targetPsm = parsed;
+                    updateMockBanner();
+                    dialog.dismiss();
+                    log(String.format(Locale.US, "MOCK：目标 PSM 设为 0x%04X（%d）。", parsed, parsed));
+                }));
+        dialog.show();
+    }
+
+    private static int parsePsm(String raw) {
+        if (raw == null) return -1;
+        String text = raw.trim();
+        if (text.isEmpty()) return -1;
+        try {
+            int value;
+            if (text.startsWith("0x") || text.startsWith("0X")) {
+                value = Integer.parseInt(text.substring(2), 16);
+            } else {
+                value = Integer.parseInt(text, 10);
+            }
+            return value >= 1 && value <= 65535 ? value : -1;
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     // ------------------------------------------------------------------ cancel / disconnect
@@ -1361,10 +1647,5 @@ public final class MainActivity extends Activity {
             this.rssi = rssi;
             this.seenAt = System.currentTimeMillis();
         }
-    }
-
-    /** Build metadata, kept in one place so the log line stays in sync with the Gradle version. */
-    private static final class BuildConfigVersion {
-        static final String NAME = "0.1.0-experimental";
     }
 }

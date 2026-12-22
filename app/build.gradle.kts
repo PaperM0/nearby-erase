@@ -13,18 +13,26 @@ android {
         // 34 keeps the platform's normal (non-edge-to-edge) insets on Android 15
         // while still compiling against the current SDK. The app is sideload-only.
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0-experimental"
+        versionCode = 2
+        versionName = "0.1.1-experimental"
+    }
+
+    buildFeatures {
+        // BuildConfig.MOCK_BUILD gates the mock-test-only PSM override; the
+        // production and debug variants keep the fixed Apple PSM 0x82.
+        buildConfig = true
     }
 
     buildTypes {
         debug {
             isMinifyEnabled = false
+            buildConfigField("boolean", "MOCK_BUILD", "false")
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             isDebuggable = false
+            buildConfigField("boolean", "MOCK_BUILD", "false")
             // Convenience for personal sideloading only. Replace with your own
             // keystore before sharing builds with anyone else.
             signingConfig = signingConfigs.getByName("debug")
@@ -32,6 +40,18 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+        create("mock") {
+            // Test-only build: separate application id, editable target PSM for
+            // the Android mock-target app, same safety gates as production.
+            initWith(getByName("debug"))
+            isDebuggable = true
+            isMinifyEnabled = false
+            applicationIdSuffix = ".mock"
+            versionNameSuffix = "-mock"
+            signingConfig = signingConfigs.getByName("debug")
+            buildConfigField("boolean", "MOCK_BUILD", "true")
+            resValue("string", "app_name", "附近恢复抹除 Mock")
         }
     }
 
