@@ -154,7 +154,7 @@ Get-Content dist\SHA256SUMS.txt
 说明：
 
 - 所有 APK 都使用**本机 debug 证书**签名（release 版也复用了 debug 签名），仅供个人 sideload；不要把它们当正式发布包公开分发。要正式分发，请换成你自己的 keystore，并相应修改 `app/build.gradle.kts` 里 release 的签名配置。正式版（debug / release）与 mock 版使用同一个 debug 证书，但**包名不同**，可以装在同一台手机上。
-- 构建产物在 `app/build/`、`mock-target/build/` 下，已被 `.gitignore` 忽略；`dist/` 中是本次 0.1.1 的本地构建。上一版 0.1.0 的文件仍在 GitHub Release 页与 git 历史里。
+- 构建产物在 `app/build/`、`mock-target/build/` 下，已被 `.gitignore` 忽略；`dist/` 中同时保留 0.1.0 与 0.1.1 的交付文件：上一版 `NearbyErase-0.1.0-experimental.apk`、`NearbyErase-0.1.0-experimental-debug.apk`、`nearby-erase-android-0.1.0-experimental-src.zip` 原样保留（与 GitHub Release 资产一致，SHA-256 未变），新增 0.1.1 的四个 APK 与源码包。`SHA256SUMS.txt` 列出全部 8 个文件。
 - 装之前确认 APK 来源是你自己构建的产物；不要用来路不明的二次打包版本碰自己的设备。
 - **真机状态**：本工程没有在真机上连接过真实 iPhone / iPad，也没有做过系统性的 UI 真机走查。唯一一条用户反馈是：`0.1.0-experimental` APK 可在 Android 15 手机上正常打开。离线验证与尚未覆盖的项见“当前验证边界”与 `docs/PROTOCOL.md`。
 
