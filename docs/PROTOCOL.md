@@ -7,7 +7,7 @@
 - 哪些只由本工程离线测试覆盖；
 - 哪些未知、需要真机或抓包确认。
 
-**本工程真机状态：没有连接过真实 iPhone / iPad。** 截至 2026-12-21，本工程没有连接过真实 iPhone / iPad，也没有真实的扫描、L2CAP 连接、Pair-Setup、BasicConfig 或 EACS 记录。2026-12-23 补充：用户反馈 `0.1.0-experimental` APK 可在 Android 15 手机上正常打开（仅启动，不是功能/协议验证）。下文的“已验证”如果没写“本工程”，都指上游或离线测试。**0.1.1-experimental 的变更见 §14。**
+**本工程真机状态（2026-12-23 更新）：`0.1.0-experimental` 已有 1 例完整成功。** 用户用 `0.1.0-experimental` APK 在 Android 15 手机上对 **iPhone 16 Pro / iOS 27.3** 完成 扫描 → L2CAP → Pair-Setup → BasicConfig → EACS，设备回报 `NeRDStateEACSSuccess`，用户确认擦除完成且系统版本保留在 27.3。详见 [REAL-DEVICE-TEST-2026-12-23.md](REAL-DEVICE-TEST-2026-12-23.md)。仅此一例；**`0.1.1-experimental` 没有真机测试记录**。本文写于 2026-12-21，文中其它“本工程未真机验证/没有真机记录”的表述均指当时快照（0.1.0），不代表 2026-12-23 之后仍为空；以 README“当前验证边界”和本段为准。下文的“已验证”如果没写“本工程”，都指上游或离线测试。**0.1.1-experimental 的变更见 §14。**
 
 ## 1. 证据标签与来源
 
@@ -613,7 +613,7 @@ SRP 向量（A / ClientProof / ServerProof / 共享密钥）与 HKDF-SHA512 向�
 - Mock 构建（上游 turn 5 遗留工作，本轮完成验证与整合）：`app/build.gradle.kts` 的 `mock` buildType（applicationId 后缀 `.mock`、`MOCK_BUILD=true`、默认目标 PSM `0x0081`，可在界面改）；debug/release 固定 `0x82`；`mock-target` 模块提供安卓假目标（动态 PSM、固定码 `123456`、配置/EACS 场景快照）。完整说明见 [../mock-target/README.md](../mock-target/README.md) 与根 README“无 Apple 设备：双机 Mock 测试”。
 - 版本：`versionName 0.1.1-experimental`、`versionCode 2`；日志首行版本改用 `BuildConfig.VERSION_NAME`。
 - 构建验证（2026-12-23）：`:app:assembleDebug`、`:app:assembleRelease`、`:app:assembleMock`、`:app:lintDebug`、`:mock-target:assembleDebug`、`:mock-target:lintDebug` 均 `BUILD SUCCESSFUL`。
-- 复核状态：以上均未经过独立 reviewer 复核；`MainActivity` 的 SharedPreferences / 横幅 / 弹窗逻辑只做了代码核对与编译/lint，未在真机上执行。0.1.1 的 APK 尚未上传 GitHub Releases，仅在 `dist/`。
+- 复核状态：以上均未经过独立 reviewer 复核；`MainActivity` 的 SharedPreferences / 横幅 / 弹窗逻辑只做了代码核对与编译/lint，未在真机上执行。0.1.1 已作为预发布上传 GitHub Releases（仅离线/回环验证）；**0.1.0-experimental 在 2026-12-23 有一例真机成功记录（iPhone 16 Pro / iOS 27.3），但那不是 0.1.1 的记录**，详见 [REAL-DEVICE-TEST-2026-12-23.md](REAL-DEVICE-TEST-2026-12-23.md)。
 
 ---
 
