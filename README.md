@@ -2,7 +2,7 @@
 
 用一台 Android 10+ 手机当“附近设备”，对停在“附近恢复 / 两台设备靠近”界面的**自有** iPhone / iPad 复现 Nearby Recovery EACS 研究路径：扫描广播、BLE L2CAP 直连、Pair-Setup、读取并校验 BasicConfig，最后在你明确确认后发送**唯一一次** `NeRDCommandEACS`。
 
-当前版本 `0.1.1-experimental`（`versionCode 2`），包名 `com.papermo.nearbyerase`；另有无 Apple 设备用的 Mock 变体 `com.papermo.nearbyerase.mock` 与配套 `mock-target` 模块（见“无 Apple 设备：双机 Mock 测试”）。GitHub 仓库：<https://github.com/PaperM0/nearby-erase>；已发布的预发布 Release：`v0.1.0-experimental`（**0.1.0 有实机成功记录**）与 `v0.1.1-experimental`（**仅离线/回环验证，未真机测试**）。
+当前版本 `0.1.1-experimental`（`versionCode 2`），包名 `com.papermo.nearbyerase`；另有无 Apple 设备用的 Mock 变体 `com.papermo.nearbyerase.mock` 与配套 `mock-target` 模块（见“无 Apple 设备：双机 Mock 测试”）。GitHub 仓库：<https://github.com/PaperM0/nearby-erase>；`v0.1.0-experimental` 是 **Latest 正式 Release**（**0.1.0 有实机成功记录**）；`v0.1.1-experimental` 是预发布（**仅离线/回环验证，未真机测试**）。
 
 **欢迎 fork、开 issue、提 PR！** 尤其是真实设备测试报告（脱敏的）、协议证据、安全审查和兼容性反馈；详见 [CONTRIBUTING.md](CONTRIBUTING.md)。本工程自己的代码与文档采用 **MIT License**（见 [LICENSE](LICENSE)）。
 
@@ -123,7 +123,7 @@ F-8 的四处修复（跳过 `PS_CONFIG(8)`、整数版本、重复键首值、s
 
 ### 安装 APK
 
-`v0.1.0-experimental` 与 `v0.1.1-experimental` 都已发布到 GitHub Releases（0.1.1 是预发布，仅离线/回环验证，未真机测试）；下面的文件都在项目根目录 `nearby-erase-android/dist/` 下（本机构建、debug 证书签名）：
+`v0.1.0-experimental` 已设为 **Latest 正式 Release**（有实机成功记录）；`v0.1.1-experimental` 仍是预发布（仅离线/回环验证，未真机测试）；下面的文件都在项目根目录 `nearby-erase-android/dist/` 下（本机构建、debug 证书签名）：
 
 | 文件 | 说明 |
 | --- | --- |
@@ -438,4 +438,4 @@ LICENSE                        MIT License（本工程代码与文档）
 
 ---
 
-最后更新：2026-12-23（0.1.0 实机成功记录；0.1.1：F-1/F-6 持久化、F-8 断言、Mock 双机测试整合、预发布上传；公开仓库，MIT 许可，欢迎 fork / 提 PR）。版本与上游状态可能变化；涉及设备操作前请以你眼前的屏幕和最新文档为准。
+最后更新：2026-12-24（0.1.0 实机成功记录并设为 Latest 正式 Release；0.1.1：F-1/F-6 持久化、F-8 断言、Mock 双机测试整合、预发布；公开仓库，MIT 许可，欢迎 fork / 提 PR）。版本与上游状态可能变化；涉及设备操作前请以你眼前的屏幕和最新文档为准。
