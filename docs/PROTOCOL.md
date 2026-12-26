@@ -613,7 +613,7 @@ SRP 向量（A / ClientProof / ServerProof / 共享密钥）与 HKDF-SHA512 向�
 - Mock 构建（上游 turn 5 遗留工作，本轮完成验证与整合）：`app/build.gradle.kts` 的 `mock` buildType（applicationId 后缀 `.mock`、`MOCK_BUILD=true`、默认目标 PSM `0x0081`，可在界面改）；debug/release 固定 `0x82`；`mock-target` 模块提供安卓假目标（动态 PSM、固定码 `123456`、配置/EACS 场景快照）。完整说明见 [../mock-target/README.md](../mock-target/README.md) 与根 README“无 Apple 设备：双机 Mock 测试”。
 - 版本：`versionName 0.1.1-experimental`、`versionCode 2`；日志首行版本改用 `BuildConfig.VERSION_NAME`。
 - 构建验证（2026-12-23）：`:app:assembleDebug`、`:app:assembleRelease`、`:app:assembleMock`、`:app:lintDebug`、`:mock-target:assembleDebug`、`:mock-target:lintDebug` 均 `BUILD SUCCESSFUL`。
-- 复核状态：以上均未经过独立 reviewer 复核；`MainActivity` 的 SharedPreferences / 横幅 / 弹窗逻辑只做了代码核对与编译/lint，未在真机上执行。0.1.1 已作为预发布上传 GitHub Releases（仅离线/回环验证）；0.1.0-experimental 在 2026-12-23 有一例真机成功记录（iPhone 16 Pro / iOS 27.3）；**0.1.1-experimental 在 2026-12-26 也有一例真机成功记录（Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1）**，但 F-1/F-6 的跨进程异常路径尚未单独真机走查；不能用来绕过密码锁或激活锁。详见 [2026-12-23](REAL-DEVICE-TEST-2026-12-23.md) 与 [2026-12-26](REAL-DEVICE-TEST-2026-12-26.md) 记录。
+- 复核状态：以上均未经过独立 reviewer 复核；`MainActivity` 的 SharedPreferences / 横幅 / 弹窗逻辑只做了代码核对与编译/lint，未在真机上执行。0.1.1 已作为正式 Release 上传 GitHub Releases（0.1.1 的 Release APK 为 PR #1 合入前构建；PR #1 的 Android 修复在 main，尚未包含在该 APK 中）；0.1.0-experimental 在 2026-12-23 有一例真机成功记录（iPhone 16 Pro / iOS 27.3）；**0.1.1-experimental 在 2026-12-26 也有一例真机成功记录（Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1）**，但 F-1/F-6 的跨进程异常路径尚未单独真机走查；不能用来绕过密码锁或激活锁。详见 [2026-12-23](REAL-DEVICE-TEST-2026-12-23.md) 与 [2026-12-26](REAL-DEVICE-TEST-2026-12-26.md) 记录。
 
 ---
 

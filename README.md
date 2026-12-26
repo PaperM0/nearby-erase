@@ -4,7 +4,7 @@
 
 另提供 **macOS 原生客户端**（Swift + SwiftUI + CoreBluetooth，见 [macos/README.md](macos/README.md)）：用 Mac 充当同一角色，不依赖 SetupKit，协议、两阶段确认、单次发送限制与跨进程尝试记录锁定与 Android 0.1.1 对齐。离线自测 161/161、App 状态机自检 22/22（Mock 24/24）通过；**CoreBluetooth 传输与真实设备路径尚未实机验证**，当前部署目标 macOS 13.0（Big Sur 不能直接运行，详见 [macos/README.md](macos/README.md)）。
 
-当前版本 `0.1.1-experimental`（`versionCode 2`），包名 `com.papermo.nearbyerase`；另有无 Apple 设备用的 Mock 变体 `com.papermo.nearbyerase.mock` 与配套 `mock-target` 模块（见“无 Apple 设备：双机 Mock 测试”）。GitHub 仓库：<https://github.com/PaperM0/nearby-erase>；`v0.1.0-experimental` 是 **Latest 正式 Release**（有实机成功记录）；`v0.1.1-experimental` 是预发布（**已有 1 例实机成功：Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1**）。
+当前版本 `0.1.1-experimental`（`versionCode 2`），包名 `com.papermo.nearbyerase`；另有无 Apple 设备用的 Mock 变体 `com.papermo.nearbyerase.mock` 与配套 `mock-target` 模块（见“无 Apple 设备：双机 Mock 测试”）。GitHub 仓库：<https://github.com/PaperM0/nearby-erase>；`v0.1.0-experimental` 与 `v0.1.1-experimental` 都是正式 Release；`v0.1.1-experimental` 是 **Latest**（**已有 1 例实机成功：Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1**）。
 
 > ## ⛔ 不能用来绕过密码锁，也不能用来绕过激活锁
 >
@@ -134,7 +134,7 @@ F-8 的四处修复（跳过 `PS_CONFIG(8)`、整数版本、重复键首值、s
 
 ### 安装 APK
 
-`v0.1.0-experimental` 已设为 **Latest 正式 Release**（有实机成功记录）；`v0.1.1-experimental` 仍是预发布（已有 1 例实机成功）；下面的文件都在项目根目录 `nearby-erase-android/dist/` 下（本机构建、debug 证书签名）：
+`v0.1.0-experimental` 与 `v0.1.1-experimental` 都是正式 Release；`v0.1.1-experimental` 是 **Latest**（已有 1 例实机成功）；下面的文件都在项目根目录 `nearby-erase-android/dist/` 下（本机构建、debug 证书签名）：
 
 | 文件 | 说明 |
 | --- | --- |
@@ -364,7 +364,7 @@ mock-target/build/outputs/apk/debug/mock-target-debug.apk   # 假目标对端
 
 - 默认产出的是 debug 签名 APK，只能个人 sideload。
 - `app/build.gradle.kts` 里 release 构建目前也复用了 debug 签名；正式分发前请换自己的 keystore，并修改 release 的 `signingConfig`。
-- 本次 `0.1.1-experimental` 已作为预发布上传 GitHub Releases（已有 1 例实机成功）；`v0.1.0-experimental` 是 Latest 正式 Release，有 1 例实机成功记录。`dist/` 里是 debug 证书签名的交付包（见“安装”），不是正式商店发布包；不要公开分发这些 debug 签名产物。
+- 本次 `0.1.1-experimental` 已转为正式 Release 并设为 Latest（已有 1 例实机成功）；`v0.1.0-experimental` 也是正式 Release，有 1 例实机成功记录。`dist/` 里是 debug 证书签名的交付包（见“安装”），不是正式商店发布包；不要公开分发这些 debug 签名产物。**0.1.1 的 Release APK 是 PR #1 合入前的构建；PR #1 的 Android 修复（F-1 写盘失败 fail-closed、Mock 禁止 0x0082 等）已在 main，尚未包含在该 APK 中。**
 - APK 构建于 2026-12-23 00:36（含 0.1.1 的跨进程尝试记录/日志快照、F-8 自测与 Mock 构建整合）；release 97,762 字节、debug 215,037 字节、mock 216,157 字节；`mock-target` APK 构建于 2026-12-21 18:55、155,656 字节（该模块本轮未改动）。如果你要核对产物，请以 `dist/SHA256SUMS.txt` 和实际构建时间为准，或直接按本仓库源码重新构建。
 
 离线协议自测（不需要蓝牙或设备）：
@@ -476,4 +476,4 @@ LICENSE                        MIT License（本工程代码与文档）
 
 ---
 
-最后更新：2026-12-26（0.1.0 与 0.1.1 各有一例实机成功、擦除完成且版本保留；0.1.1 仍为预发布；新增 macOS 原生版，离线自测 161/161、App 自检 22/22（Mock 24/24）通过，已修复 F-1 写盘失败 fail-closed、Mock 0x0082 隔离、连接阶段取消/超时、L2CAPStream 竞态与存储权限/文案；CoreBluetooth 传输与真实设备路径尚未实机验证；公开仓库，MIT 许可，欢迎 fork / 提 PR）。版本与上游状态可能变化；涉及设备操作前请以你眼前的屏幕和最新文档为准。
+最后更新：2026-12-26（0.1.0 与 0.1.1 各有一例实机成功、擦除完成且版本保留；两版均为正式 Release，0.1.1 为 Latest；新增 macOS 原生版，离线自测 161/161、App 自检 22/22（Mock 24/24）通过，已修复 F-1 写盘失败 fail-closed、Mock 0x0082 隔离、连接阶段取消/超时、L2CAPStream 竞态与存储权限/文案；CoreBluetooth 传输与真实设备路径尚未实机验证；公开仓库，MIT 许可，欢迎 fork / 提 PR）。版本与上游状态可能变化；涉及设备操作前请以你眼前的屏幕和最新文档为准。

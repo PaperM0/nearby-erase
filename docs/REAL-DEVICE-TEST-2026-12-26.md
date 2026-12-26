@@ -4,7 +4,7 @@
 
 ## 结论
 
-用户用 **`NearbyErase-0.1.1-experimental.apk`**（预发布资产，97,762 字节，SHA-256 `e39e13fde7d39d28eeddb72c7e470c3c031d9c896b5019ace4673deb6ca6614f`）在 **Android 12 · Sharp AQUOS sense4 lite（SH-RM15）** 上，对 **iPhone 15 Pro / iOS 26.0.1** 完成了一次完整流程：
+用户用 **`NearbyErase-0.1.1-experimental.apk`**（正式 Release 资产，97,762 字节，SHA-256 `e39e13fde7d39d28eeddb72c7e470c3c031d9c896b5019ace4673deb6ca6614f`）在 **Android 12 · Sharp AQUOS sense4 lite（SH-RM15）** 上，对 **iPhone 15 Pro / iOS 26.0.1** 完成了一次完整流程：
 
 1. 扫描到 Apple `0x004C` / `0x0F` / `0x25` 候选；
 2. 通过 BLE L2CAP CoC（PSM `0x82`）连接；
