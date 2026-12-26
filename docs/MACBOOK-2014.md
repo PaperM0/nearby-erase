@@ -2,6 +2,8 @@
 
 > 面向 2014 款 MacBook Air（`MacBookAir6,1` / `MacBookAir6,2`）：这台机器能不能跑 Nearby Recovery 的 macOS 客户端？  
 > **结论先行：如果你只是想用手机做客户端，不需要 Mac。** 想在这台机器上原生 Big Sur 跑依赖 SetupKit 的原版 macOS 客户端，不行——Big Sur 没有 SetupKit，`dlopen` 会失败；这不是蓝牙芯片的问题。OCLP 可以把机器升到 Sonoma / Sequoia（以及 Tahoe），属于“折腾选项”，但 Intel + BCM20702 + L2CAP CoC 没有公开实机验证，**不保证**能跑通。
+>
+> **2026-12-26 补充：** 本仓库新增了不依赖 SetupKit 的 macOS 原生移植版（[macos/README.md](../macos/README.md)，CoreBluetooth + L2CAP CoC）。它当前部署目标为 macOS 13.0，**不能直接在 Big Sur 上运行**（且本机 Xcode 27 SDK 最低部署目标为 macOS 12）；原理上可降级适配到 macOS 11，但需要旧版 Xcode 并替换 macOS 12/13 的 SwiftUI API，且 Big Sur / Intel / BCM20702 的蓝牙路径仍未验证。下文关于 Big Sur、OCLP 与上游客户端的结论仍然成立。
 
 本文最后更新：2026-12-21。OCLP、TheAppleWiki 和上游仓库的状态会变化，动手前请看链接里的当前内容。
 
