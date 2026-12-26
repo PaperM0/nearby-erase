@@ -1,6 +1,8 @@
-# 附近恢复抹除（Nearby Erase）· Android 实验版
+# 附近恢复抹除（Nearby Erase）· Android 实验版 + macOS 原生版
 
 用一台 Android 10+ 手机当“附近设备”，对停在“附近恢复 / 两台设备靠近”界面的**自有** iPhone / iPad 复现 Nearby Recovery EACS 研究路径：扫描广播、BLE L2CAP 直连、Pair-Setup、读取并校验 BasicConfig，最后在你明确确认后发送**唯一一次** `NeRDCommandEACS`。
+
+另提供 **macOS 原生客户端**（Swift + SwiftUI + CoreBluetooth，见 [macos/README.md](macos/README.md)）：用 Mac 充当同一角色，不依赖 SetupKit，协议、两阶段确认、单次发送限制与跨进程尝试记录锁定与 Android 0.1.1 对齐。离线自测 161/161、App 状态机自检 22/22（Mock 24/24）通过；**CoreBluetooth 传输与真实设备路径尚未实机验证**，当前部署目标 macOS 13.0（Big Sur 不能直接运行，详见 [macos/README.md](macos/README.md)）。
 
 当前版本 `0.1.1-experimental`（`versionCode 2`），包名 `com.papermo.nearbyerase`；另有无 Apple 设备用的 Mock 变体 `com.papermo.nearbyerase.mock` 与配套 `mock-target` 模块（见“无 Apple 设备：双机 Mock 测试”）。GitHub 仓库：<https://github.com/PaperM0/nearby-erase>；`v0.1.0-experimental` 是 **Latest 正式 Release**（有实机成功记录）；`v0.1.1-experimental` 是预发布（**已有 1 例实机成功：Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1**）。
 
@@ -23,7 +25,7 @@
 | 最低系统 | Android 10（API 29），需要真机 BLE |
 | 协议实现 | 独立 Java 实现，不调用 SetupKit、不联网 |
 | 本工程真机验证 | **2 例成功（用户自测）**：① `0.1.0`：Android 15 · Redmi Note 12 Turbo（23049RAD8C，OS 3.0.5.0VMRCNXM） → iPhone 16 Pro / iOS 27.3；② `0.1.1`：Android 12 · Sharp AQUOS sense4 lite（SH-RM15）→ iPhone 15 Pro / iOS 26.0.1。两例均走通扫描/L2CAP/Pair-Setup/BasicConfig/EACS，收到 `NeRDStateEACSSuccess`，并确认擦除完成、版本保留；其它组合不保证 |
-| 离线自测 | **122 / 122 通过**（协议向量、模拟对端全流程、错误/无回报/门禁、二次发送拒绝、F-8 边界、AttemptRecord 策略、加密阶段控制帧噪声；超时逻辑仅代码核对） |
+| 离线自测 | **124 / 124 通过**（协议向量、模拟对端全流程、错误/无回报/门禁、二次发送拒绝、F-8 边界、AttemptRecord 策略、加密阶段控制帧噪声、RFC 8439 §2.8.2 AEAD 已知答案向量、randomBytes 长度；超时逻辑仅代码核对） |
 | Mock 双机测试 | 提供 `mock` 客户端变体与 `mock-target` 安卓对端（离线回环 77 / 77 通过）；**尚未做两台真机的 BLE 广播/L2CAP 联调** |
 | 真正发送 EACS | **本工程真机 2 例成功**：0.1.0（Android 15 · Redmi Note 12 Turbo（23049RAD8C，OS 3.0.5.0VMRCNXM） → iPhone 16 Pro / iOS 27.3）与 0.1.1（Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1）均收到 `NeRDStateEACSSuccess`，确认擦除完成、版本分别保留在 27.3 / 26.0.1 |
 
@@ -47,7 +49,7 @@
 - **配置读取与门禁**：发 `_bsCf` 读取 BasicConfig。只有 `NeRDIntent=NeRDIntentRecoveryMenu`、`NeRDVersionKey=2`、`NeRDSupportsMessaging=true`、`NeRDSupportsOOBMessaging=true`、`NeRDSupportsEACS=false` 全部满足才算通过；`NeRDSupportsErase`、`NeRDEraseEnabled` 等字段只展示，不参与放行（与上游 Mac 审阅条件一致）。
 - **一次性抹除**：发送 `osrEventID` + `{NeRDCommand: NeRDCommandEACS}`；等待 `NeRDStateEACSSuccess` / `NeRDStateEACSFailed`，没有兜底命令、不自动重试。
 - **两阶段 UI**：先“配对并检查”（只读配置，不会抹除）；通过后“抹除…”才可用。发送前必须勾选确认并输入大写 `ERASE`；发送前会**重新读取并复核 BasicConfig**。
-- **安全约束**：每个扫描周期最多进入一次抹除流程；发送后不允许在同一轮重试，必须重新扫描；一旦进入抹除流程（即使最后显示“未发送”），也要重新扫描后才能再次配对。**跨进程保护（0.1.1，F-1）**：进入抹除流程时先把本次尝试写入应用私有存储；重开 App 后，如果上次记录是“进行中 / 成功 / 失败 / 未知”，顶部警示横幅会**锁定新的扫描**，必须点横幅确认已检查设备状态才解锁（“未发送”不锁定）。抹除中不能取消，最多等 120 秒；配对总超时 180 秒。若已尝试发送后遇到写失败、断线、超时或未知状态，界面会明确报告“结果未知，不要重试”。
+- **安全约束**：每个扫描周期最多进入一次抹除流程；发送后不允许在同一轮重试，必须重新扫描；一旦进入抹除流程（即使最后显示“未发送”），也要重新扫描后才能再次配对。**跨进程保护（0.1.1，F-1）**：进入抹除流程时先把本次尝试写入应用私有存储（**写盘失败则中止抹除、不发送 EACS**，fail-closed）；重开 App 后，如果上次记录是“进行中 / 成功 / 失败 / 未知”，顶部警示横幅会**锁定新的扫描**，必须点横幅确认已检查设备状态才解锁（“未发送”不锁定）。抹除中不能取消，最多等 120 秒；配对总超时 180 秒。若已尝试发送后遇到写失败、断线、超时或未知状态，界面会明确报告“结果未知，不要重试”。
 - **运行日志与失败快照**：普通运行日志只保存在内存和界面里（最多 350 行），可一键复制；进入抹除流程时，最近 120 行日志会随尝试记录一起存入应用私有存储（F-6），重开 App 自动恢复到日志区，可在记录弹窗里“清除记录”。日志含 BLE 地址，分享前请脱敏。
 
 **它不做什么**：不下载或刷写固件、不发送 `NeRDCommandRecover` 或其它兜底命令、不绕过配对验证、不绕过激活锁、不保证保留系统版本、不自动选择设备、不后台静默运行、不保存验证码、不联网；除最近一次抹除尝试的摘要与日志快照外，不把其它内容写到磁盘。
@@ -62,11 +64,12 @@
 | BasicConfig 读取 | **本工程真机 2 例成功**：门禁五项通过；0.1.0 额外观察到 `NeRDRecoveryDisabled=false`、`NeRDSupportsSlowRoll=true` | 同上 |
 | 发送 `NeRDCommandEACS` | **本工程真机 2 例成功**（0.1.0 与 0.1.1 各一）：均收到 `NeRDStateEACSSuccess` | 同上 |
 | 抹除完成、系统版本保留、激活 | 本工程 2 例：用户确认擦除完成、版本分别保留在 iOS 27.3 与 26.0.1；激活锁/最终激活结果未记录；其它组合不保证 | 同上 |
-| 本工程离线自测 | **122 / 122 通过**（JDK 17；0.1.0 的 87 项 + 0.1.1 新增 35 项） | `tools/ProtocolSelfTest.java` |
+| 本工程离线自测 | **124 / 124 通过**（JDK 17；0.1.0 的 87 项 + 0.1.1 新增 35 项 + 2026-12-26 新增 2 项：RFC 8439 §2.8.2 AEAD 已知答案向量、randomBytes 长度） | `tools/ProtocolSelfTest.java` |
 | Mock 回环测试 | **77 / 77 通过**（客户端 `NearbySession` ↔ 同源 `MockPeerSession`，非独立对端） | `mock-target/tools/MockLoopbackTest.java` |
 | 本工程真机 | **2 例成功**：0.1.0（Android 15 · Redmi Note 12 Turbo（23049RAD8C，OS 3.0.5.0VMRCNXM） → iPhone 16 Pro / iOS 27.3）与 0.1.1（Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1）；0.1.1 的 F-1 跨进程异常路径未单独走查。成功仅指在已进入附近恢复界面的设备上执行擦除，**不代表可以绕过密码锁或激活锁** | 2026-12-23、2026-12-26 用户自测；两份 REAL-DEVICE-TEST 记录 |
 | 独立静态复核（14:05 快照 + §9 修复后复核 + §9.6 追加复核） | 协议逐项与参考一致；无阻断/高危问题。F-2/F-3/F-4/F-5/F-7/F-9 已修复；F-8 部分修复（4 项）；F-10 部分修复；F-1/F-6 未解决；N-1～N-6 已在 §9 后进一步处理并经 §9.6 追加复核确认；N-4 的 token 校验已在 §9.6 后补上（lead 自检）。**0.1.1 自行处理了 F-1/F-6 并补齐 F-8 断言，未再经过 reviewer 复核** | [docs/independent-review.md](docs/independent-review.md)（静态审查 + 离线测试，非实机验收） |
 | Android 各厂商 BLE / L2CAP CoC / 权限差异 | 未验证 | 仅按 API 29+ 编写并离线测试 |
+| **macOS 原生版（新增）** | **本工程离线：161/161 通过**（核心协议 124 项与 Java 版逐项一致 + macOS 专项 37 项）；App 状态机自检 22/22（Mock 24/24）；构建/启动已验证；**CoreBluetooth 扫描/L2CAP/真实设备路径未验证** | [macos/README.md](macos/README.md) |
 
 > 说明：87 项离线断言包含协议向量、模拟对端、配置门禁、错误路径、发送后无回报、二次 `eraseOnce()` 拒绝等；0.1.1 追加的 35 项是 F-8 协议边界 6 项、`AttemptRecord` 跨进程记录策略 23 项、加密阶段 NOOP/PS_CONFIG 控制帧噪声 6 项（见 [docs/PROTOCOL.md](docs/PROTOCOL.md) §14）。`MainActivity` 里的 180 秒 / 120 秒超时、watchdog、SharedPreferences 读写与横幅/弹窗 UI 行为**不在**这些 JVM 自测里，只做了代码核对与编译/lint 验证，并在 [docs/PROTOCOL.md](docs/PROTOCOL.md) §10.3 列为未覆盖项。
 
@@ -281,6 +284,23 @@ Get-Content dist\SHA256SUMS.txt
 - **日志会含 BLE 地址和配置字段**：“复制日志”会把日志放进剪贴板，分享到群里或 issue 前请手动删除 BLE 地址、设备型号、时间等可能指向具体设备的信息。
 - 提醒：输入法、系统备份、剪贴板管理器、截图、系统 logcat 属于设备/系统层面，不属于本 App 的控制范围；要分享日志或截图时自己注意脱敏。
 
+## macOS 原生版（新增）
+
+`macos/` 目录是独立的 SwiftPM 工程，用 Swift + SwiftUI + CoreBluetooth 重写了客户端，协议层（TLV8 / OPACK / SRP-6a / HKDF-SHA512 / ChaCha20-Poly1305 / 帧层 / BasicConfig 门禁 / NearbySession / AttemptRecord）完整移植，并保留两阶段 UI、勾选 + 输入 `ERASE`、发送前重读复核、每轮最多一次、180 秒 / 120 秒超时、F-1 跨进程尝试记录锁定与 F-6 日志快照。详细说明、差异表、Big Sur 说明与故障排查见 **[macos/README.md](macos/README.md)**。
+
+```bash
+cd macos
+./build-app.sh          # 产物：macos/build/NearbyErase.app 与 NearbyErase Mock.app（ad-hoc 签名）
+./run-tests.sh          # 离线自测：预期 161 passed, 0 failed
+open "build/NearbyErase.app"
+```
+
+- 要求：macOS 13.0+ 部署目标；本机用 Xcode 27.0（Swift 6.4）构建验证；脚本会自动寻找可用 Xcode（包括外置卷上的 Xcode）。
+- 首次启动会请求蓝牙权限；重新构建后 ad-hoc 签名变化可能导致系统重新询问，或需在 **系统设置 → 隐私与安全性 → 蓝牙** 中允许。
+- macOS 不暴露 BLE MAC 地址，候选/日志/尝试记录里显示的是 CoreBluetooth UUID。
+- 安全修复（2026-12-26）：F-1 尝试记录写盘失败时 fail-closed（中止抹除、不发送 EACS）；Mock 版禁止正式 PSM `0x0082`；连接阶段取消/180 秒超时会取消 pending CoreBluetooth 连接；`L2CAPStream` 的 NSStream 访问串行化；`SecRandomCopyBytes` 返回码检查；尝试记录目录/文件权限 0700/0600，并明确说明未启用 App Sandbox。
+- **验证边界**：离线自测 161/161（核心协议 124 项与 Java 版逐项一致 + macOS 专项 37 项）、App 状态机自检 22/22（Mock 24/24）、构建与启动已验证；**CoreBluetooth 扫描过滤、L2CAP CoC PSM `0x82`、流读写、真实设备配对/读配置/EACS 与 Mock 双机联调均未实机验证**。Big Sur（macOS 11）不能直接运行当前构建（部署目标 macOS 13 + Xcode 27 SDK 最低部署目标 macOS 12）；原理上不依赖 SetupKit，但需要旧版 Xcode 降级适配且蓝牙路径未验证。
+
 ## 构建
 
 | 项 | 值 |
@@ -359,7 +379,7 @@ New-Item -ItemType Directory -Force out | Out-Null
 & "$jdk\bin\java.exe" '-Dfile.encoding=UTF-8' -cp out ProtocolSelfTest
 ```
 
-预期最后一行是 `122 passed, 0 failed`（0.1.0 为 87 项；0.1.1 新增 35 项）。Mock 回环测试（`mock-target/tools/MockLoopbackTest.java`，预期 `77 passed, 0 failed`）的编译命令见 [mock-target/README.md](mock-target/README.md)。测试覆盖与证据分级见 [docs/PROTOCOL.md](docs/PROTOCOL.md) §10 与 §14。
+预期最后一行是 `124 passed, 0 failed`（0.1.0 为 87 项；0.1.1 新增 35 项；2026-12-26 新增 2 项：RFC 8439 §2.8.2 AEAD 已知答案向量、randomBytes 长度）。Mock 回环测试（`mock-target/tools/MockLoopbackTest.java`，预期 `77 passed, 0 failed`）的编译命令见 [mock-target/README.md](mock-target/README.md)。测试覆盖与证据分级见 [docs/PROTOCOL.md](docs/PROTOCOL.md) §10 与 §14。
 
 ## 协议与实现
 
@@ -377,7 +397,8 @@ app/src/main/java/com/papermo/nearbyerase/
     BasicConfig.java           五字段门禁与全字段展示
     Hex.java / ProtocolException.java
 mock-target/                   无 Apple 设备用的“假目标”安卓 App（:mock-target，含自己的 README 与 MockLoopbackTest）
-tools/ProtocolSelfTest.java    离线测试 + 模拟设备对端（122 项）
+tools/ProtocolSelfTest.java    离线测试 + 模拟设备对端（124 项）
+macos/                         macOS 原生客户端（SwiftPM：NearbyEraseCore / NearbyErase / ProtocolSelfTest；见 macos/README.md）
 docs/PROTOCOL.md               协议细节、证据分级、离线测试覆盖、待实机确认清单、§14 0.1.1 变更
 docs/MACBOOK-2014.md           2014 MacBook Air 的兼容性结论
 docs/independent-review.md     独立静态复核（14:05 快照 + 修复后复核）与 F-1～F-10、N-1～N-6、T-1～T-9
@@ -455,4 +476,4 @@ LICENSE                        MIT License（本工程代码与文档）
 
 ---
 
-最后更新：2026-12-26（0.1.0 与 0.1.1 各有一例实机成功、擦除完成且版本保留；0.1.1 仍为预发布；公开仓库，MIT 许可，欢迎 fork / 提 PR）。版本与上游状态可能变化；涉及设备操作前请以你眼前的屏幕和最新文档为准。
+最后更新：2026-12-26（0.1.0 与 0.1.1 各有一例实机成功、擦除完成且版本保留；0.1.1 仍为预发布；新增 macOS 原生版，离线自测 161/161、App 自检 22/22（Mock 24/24）通过，已修复 F-1 写盘失败 fail-closed、Mock 0x0082 隔离、连接阶段取消/超时、L2CAPStream 竞态与存储权限/文案；CoreBluetooth 传输与真实设备路径尚未实机验证；公开仓库，MIT 许可，欢迎 fork / 提 PR）。版本与上游状态可能变化；涉及设备操作前请以你眼前的屏幕和最新文档为准。

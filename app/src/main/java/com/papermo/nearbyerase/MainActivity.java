@@ -206,7 +206,7 @@ public final class MainActivity extends Activity {
             mockBanner.setVisibility(View.VISIBLE);
             updateMockBanner();
             mockBanner.setOnClickListener(v -> showMockPsmDialog());
-            log("MOCK 测试版：只用于连接另一台安卓上的 Nearby Mock Target；不会擦除真实设备。");
+            log("MOCK 测试版：用于连接另一台安卓上的 Nearby Mock Target；已禁止使用正式 PSM 0x0082，避免误连真实设备。");
         }
     }
 
@@ -666,6 +666,11 @@ public final class MainActivity extends Activity {
             log("配对失败后需要重新扫描，避免使用已轮换的旧地址。");
             return;
         }
+        if (BuildConfig.MOCK_BUILD && targetPsm == NearbySession.PSM) {
+            toast("Mock 版禁止使用正式 PSM 0x0082");
+            log("MOCK：目标 PSM 为正式 PSM 0x0082，已拒绝连接。");
+            return;
+        }
         if (!ensureBluetoothReady()) return;
         final BluetoothDevice device = selectedDevice;
         final String address = selectedAddress;
@@ -896,10 +901,15 @@ public final class MainActivity extends Activity {
     private void startErase() {
         if (isBusy() || phase != Phase.PAIRED || !sessionHeld || heldSession == null || heldSocket == null
                 || heldConfig == null || !heldConfig.audited) return;
+        if (BuildConfig.MOCK_BUILD && targetPsm == NearbySession.PSM) {
+            toast("Mock 版禁止使用正式 PSM 0x0082");
+            log("MOCK：目标 PSM 为正式 PSM 0x0082，已拒绝发送抹除命令。");
+            return;
+        }
         final NearbySession session = heldSession;
         final BluetoothSocket socket = heldSocket;
         lastCycleEacsAttempted = true;
-        rescanRequired = false;
+        rescanRequired = true;
         operationCancelled = false;
         watchdogFired = false;
         operationSocket = socket;
@@ -909,7 +919,16 @@ public final class MainActivity extends Activity {
         // F-1: persist BEFORE the worker can write anything, so a kill or crash
         // at any later point leaves an IN_PROGRESS record that locks new scans
         // on the next launch until the person confirms the device state.
-        recordAttemptStart(selectedAddress == null ? AttemptRecord.UNKNOWN_ADDRESS : selectedAddress);
+        // Fail closed: if the record cannot be written, abort without sending EACS.
+        if (!recordAttemptStart(selectedAddress == null ? AttemptRecord.UNKNOWN_ADDRESS : selectedAddress)) {
+            log("无法写入尝试记录，已中止抹除流程（未发送抹除命令）。请检查存储空间/权限后重新扫描再试。");
+            closeHeldSession(true);
+            setState(Phase.FAILED, "未发送", COLOR_RED_DARK, COLOR_RED,
+                    "无法写入尝试记录，未发送抹除命令。请检查存储空间/权限后重新扫描后再试。");
+            updateUi();
+            return;
+        }
+        rescanRequired = false;
         setState(Phase.ERASING, "抹除中", COLOR_RED_DARK, COLOR_RED,
                 "正在复核配置；通过后才发送唯一一次 EACS 命令，请等待设备回报。");
         log("用户已确认。重读配置后将发送唯一一次 EACS 命令。");
@@ -1077,23 +1096,26 @@ public final class MainActivity extends Activity {
         return true;
     }
 
-    private void recordAttemptStart(String address) {
-        activeAttempt = AttemptRecord.start(address, System.currentTimeMillis());
+    private boolean recordAttemptStart(String address) {
+        AttemptRecord record = AttemptRecord.start(address, System.currentTimeMillis());
+        if (attemptPrefs == null) return false;
+        if (!attemptPrefs.edit().putString(KEY_ATTEMPT, record.encode()).commit()) return false;
+        activeAttempt = record;
         // The live attempt replaces the startup banner; prefs now describe this attempt.
         previousAttempt = null;
         previousAttemptAcknowledged = true;
-        if (attemptPrefs != null) {
-            attemptPrefs.edit().putString(KEY_ATTEMPT, activeAttempt.encode()).commit();
-            attemptPrefs.edit().remove(KEY_ATTEMPT_LOG).apply();
-        }
+        attemptPrefs.edit().remove(KEY_ATTEMPT_LOG).apply();
         updateAttemptBanner();
+        return true;
     }
 
     private void recordAttemptFinished(String phase, String detail) {
         if (activeAttempt == null) return;
         activeAttempt = activeAttempt.finish(phase, detail, System.currentTimeMillis());
         if (attemptPrefs != null) {
-            attemptPrefs.edit().putString(KEY_ATTEMPT, activeAttempt.encode()).commit();
+            if (!attemptPrefs.edit().putString(KEY_ATTEMPT, activeAttempt.encode()).commit()) {
+                log("警告：无法更新尝试记录（存储空间/权限问题）；磁盘上仍保留“进行中”记录，下次启动会继续锁定扫描。");
+            }
         }
         updateAttemptBanner();
     }
@@ -1206,7 +1228,7 @@ public final class MainActivity extends Activity {
         box.setPadding(dp(22), dp(8), dp(22), dp(4));
 
         TextView hint = new TextView(this);
-        hint.setText("填另一台安卓上 Nearby Mock Target 显示的动态 PSM。\n支持十进制（如 129）或十六进制（如 0x0081）。\n正式版/调试版固定使用 Apple 的 0x0082，只有 MOCK 测试版能改这个值。");
+        hint.setText("填另一台安卓上 Nearby Mock Target 显示的动态 PSM。\n支持十进制（如 129）或十六进制（如 0x0081）。\n正式版/调试版固定使用 Apple 的 0x0082；Mock 版禁止使用 0x0082，避免误连真实设备。");
         hint.setTextColor(COLOR_TEXT_MUTED);
         hint.setTextSize(12f);
         hint.setLineSpacing(dp(2), 1f);
@@ -1236,6 +1258,10 @@ public final class MainActivity extends Activity {
                     int parsed = parsePsm(input.getText().toString());
                     if (parsed <= 0) {
                         input.setError("输入 1–65535 的十进制，或 0x 开头的十六进制");
+                        return;
+                    }
+                    if (parsed == NearbySession.PSM) {
+                        input.setError("Mock 版不能使用正式 PSM 0x0082（避免误连真实设备）");
                         return;
                     }
                     targetPsm = parsed;

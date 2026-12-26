@@ -486,7 +486,7 @@ New-Item -ItemType Directory -Force out | Out-Null
 122 passed, 0 failed
 ```
 
-（0.1.0 版本在 2026-12-21 的运行结果为 `87 passed, 0 failed`；0.1.1 追加的 35 项见 §10.2 表与 §14。）
+（0.1.0 版本在 2026-12-21 的运行结果为 `87 passed, 0 failed`；0.1.1 追加的 35 项见 §10.2 表与 §14。2026-12-26 追加 2 项：RFC 8439 §2.8.2 ChaCha20-Poly1305 已知答案向量、`randomBytes` 长度；当前基线为 `124 passed, 0 failed`。）
 
 ### 10.2 覆盖范围
 
