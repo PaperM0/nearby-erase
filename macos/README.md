@@ -14,8 +14,9 @@
 
 | 事项 | 状态 | 依据 |
 | --- | --- | --- |
-| 协议层（TLV8 / OPACK / SRP-6a / HKDF-SHA512 / ChaCha20-Poly1305 / 帧层 / BasicConfig 门禁 / NearbySession / AttemptRecord） | **本工程离线：152 / 152 通过**（核心协议 122 项与 Java 版逐项一致 + macOS 专项 30 项） | `./run-tests.sh` |
-| App 状态机（启动、F-1 尝试记录锁定/解锁、F-6 日志快照恢复、清除记录、Mock PSM） | **本工程离线：正常版 15 / 15、Mock 版 16 / 16 通过** | `NearbyErase.app/Contents/MacOS/NearbyErase --self-check` |
+| 协议层（TLV8 / OPACK / SRP-6a / HKDF-SHA512 / ChaCha20-Poly1305 / 帧层 / BasicConfig 门禁 / NearbySession / AttemptRecord） | **本工程离线：161 / 161 通过**（核心协议 124 项与 Java 版逐项一致 + macOS 专项 37 项；含 RFC 8439 §2.8.2 AEAD 已知答案向量） | `./run-tests.sh` |
+| App 状态机（启动、F-1 尝试记录锁定/解锁与写盘失败 fail-closed、F-6 日志快照恢复、清除记录、Mock PSM 隔离） | **本工程离线：正常版 22 / 22、Mock 版 24 / 24 通过**（源码共 25 个断言，按构建变体执行） | `NearbyErase.app/Contents/MacOS/NearbyErase --self-check` |
+| F-1 写盘失败 fail-closed | **本工程离线：故障注入通过**（`FailingAttemptStore`：IN_PROGRESS 写盘失败时中止抹除、不发送 EACS；终态/日志写盘失败会告警） | `./run-tests.sh` + `--self-check` |
 | 构建与启动 | **已验证**：macOS 27.3 arm64（Apple Silicon）+ Xcode 27.0 构建成功；ad-hoc 签名；应用可启动并创建窗口，首次启动会请求蓝牙权限 | 本机实测 |
 | CoreBluetooth 扫描过滤（`0x004C` + `0x0F/0x25`） | **仅离线过滤逻辑测试**；真实广播未验证 | `AdvertisementFilter` 测试 + 代码核对 |
 | CoreBluetooth L2CAP CoC（PSM `0x82`）连接与流读写 | **未验证**：本 macOS 客户端没有在真实 iPhone / iPad 上跑过 | 待确认 |
@@ -37,11 +38,11 @@
 | 协议 | TLV8 / OPACK / SRP-6a（3072-bit, g=5, SHA-512）/ HKDF-SHA512 / ChaCha20-Poly1305 / 帧层 / BasicConfig 五字段门禁 / 单次 EACS | 完整移植到 Swift（CryptoKit + 自带的 Montgomery 大数模幂，无第三方依赖、不联网） |
 | 两阶段 UI | “配对并检查”只读配置；“抹除…”需勾选 + 输入 `ERASE` | 相同；发送前重新读取并复核 BasicConfig |
 | 单次限制 | 每个扫描周期最多一次抹除流程；失败/超时/取消/配置不匹配后必须重新扫描 | 相同（`lastCycleEacsAttempted`、`rescanRequired`、`operationToken`） |
-| 超时 / 取消 | 配对总超时 180 秒；抹除最多等 120 秒；抹除中不能取消 | 相同（主线程 watchdog + 关闭 L2CAP 流解除阻塞） |
-| 跨进程尝试记录（F-1） | SharedPreferences `nearby_erase_attempt_history` | `~/Library/Application Support/NearbyErase/last_attempt`（Mock 版为 `NearbyEraseMock`） |
+| 超时 / 取消 | 配对总超时 180 秒；抹除最多等 120 秒；抹除中不能取消 | 相同（主线程 watchdog + 关闭 L2CAP 流解除阻塞；取消/超时同时调用 `cancelPendingConnect()` 取消尚未完成的 CoreBluetooth 连接） |
+| 跨进程尝试记录（F-1） | SharedPreferences `nearby_erase_attempt_history`；`commit()` 失败时中止抹除（未发送 EACS） | `~/Library/Application Support/NearbyErase/last_attempt`（Mock 版为 `NearbyEraseMock`）；**写盘失败时 fail-closed**：中止抹除、不发送 EACS，提示检查磁盘空间/权限 |
 | 日志快照（F-6） | SharedPreferences 最近 120 行 / ≤12000 字符 | `~/Library/Application Support/NearbyErase/last_attempt_log`；重开自动恢复并加分隔行 |
 | 抹除中退出 | 返回键被拦截 | `Cmd+Q` / 关闭窗口被拦截并提示等待设备状态 |
-| Mock 变体 | `NearbyErase-0.1.1-experimental-mock.apk`（可改 PSM，默认 `0x0081`） | `NearbyErase Mock.app`（`-DMOCK_BUILD` 编译，默认 PSM `0x0081`，点顶部 MOCK 横幅修改） |
+| Mock 变体 | `NearbyErase-0.1.1-experimental-mock.apk`（可改 PSM，默认 `0x0081`；禁止 `0x0082`） | `NearbyErase Mock.app`（`-DMOCK_BUILD` 编译，默认 PSM `0x0081`，点顶部 MOCK 横幅修改；**禁止正式 PSM `0x0082`**） |
 
 ## 系统要求与 Big Sur 说明
 
@@ -147,7 +148,7 @@ open "macos/build/NearbyErase Mock.app"
 ```
 
 1. 在 Android 手机上打开 Mock Target → Start → 记下屏幕上的 PSM（例如 `0x0081 / 129`）→ 选场景（默认“正常：EACS 标记成功”）。场景在客户端连接建立时快照，切换后需断开重连才生效。
-2. 在 Mac 上打开 Mock 客户端 → 点顶部 MOCK 横幅填写同一 PSM → 扫描 → 选候选 → 配对并检查 → 验证码输入 `123456`。正常应显示配置通过并保持会话。
+2. 在 Mac 上打开 Mock 客户端 → 点顶部 MOCK 横幅填写同一 PSM → 扫描 → 选候选 → 配对并检查 → 验证码输入 `123456`。正常应显示配置通过并保持会话。**Mock 版禁止把 PSM 设为正式 PSM `0x0082`（130）**：输入框会拒绝，`startPairCheck()` / `startErase()` 也有二次拦截，避免误连真实设备并发送 EACS。
 3. 点“抹除…”→ 勾选 + 输入 `ERASE` → 发送。依次把手机 A 的场景切到 `Success / Failed / Unexpected / Drop / Error`（需断开重连后生效），观察客户端的结果分类：`标记成功 / 设备报告失败 / 结果未知 / 未发送`。每次“已进入抹除流程”后都要重新扫描；重开客户端会出现上次尝试横幅并锁定扫描（F-1）。
 4. 把手机 A 切到“版本 3 / EACS=true / 缺 OOB”配置场景（同样断开重连后生效），客户端门禁应拒绝并断开，不发送 EACS。
 
@@ -160,18 +161,18 @@ cd macos
 ./run-tests.sh
 ```
 
-预期最后一行：`152 passed, 0 failed`（核心协议 122 项与 Java 版 `tools/ProtocolSelfTest.java` 逐项一致，另加 macOS 专项 30 项：广播过滤、PSM 解析、日志缓冲/F-6 快照、尝试记录存储）。
+预期最后一行：`161 passed, 0 failed`（核心协议 124 项与 Java 版 `tools/ProtocolSelfTest.java` 逐项一致，另加 macOS 专项 37 项：广播过滤、PSM 解析与 Mock 0x0082 拒绝、日志缓冲/F-6 快照、尝试记录存储与 0700/0600 权限、FailingAttemptStore 故障注入）。
 
 App 状态机自检（不访问蓝牙硬件）：
 
 ```bash
 "macos/build/NearbyErase.app/Contents/MacOS/NearbyErase" --self-check
-# 预期：app self-check: 15 passed, 0 failed
+# 预期：app self-check: 22 passed, 0 failed
 "macos/build/NearbyErase Mock.app/Contents/MacOS/NearbyErase" --self-check
-# 预期：app self-check: 16 passed, 0 failed
+# 预期：app self-check: 24 passed, 0 failed
 ```
 
-覆盖范围：TLV8、OPACK（含 UID 缓存、重复键、边界）、SRP-6a 向量、HKDF-SHA512、ChaCha20-Poly1305、帧层、BasicConfig 五字段门禁、F-8 边界、AttemptRecord 编码/阻断策略/脱敏、9 个会话场景（成功、NOOP/PS_CONFIG 噪声、配置不匹配、错误 PIN、坏服务端证明、EACS 失败、未知状态、无回报、错误响应、配置错误）、广播过滤、PSM 解析、日志缓冲、尝试存储；App 自检覆盖启动状态、F-1 锁定/解锁、F-6 日志恢复、清除记录、Mock PSM。
+覆盖范围：TLV8、OPACK（含 UID 缓存、重复键、边界）、SRP-6a 向量、HKDF-SHA512、ChaCha20-Poly1305（含 RFC 8439 §2.8.2 已知答案向量）、randomBytes 长度、帧层、BasicConfig 五字段门禁、F-8 边界、AttemptRecord 编码/阻断策略/脱敏、9 个会话场景（成功、NOOP/PS_CONFIG 噪声、配置不匹配、错误 PIN、坏服务端证明、EACS 失败、未知状态、无回报、错误响应、配置错误）、广播过滤、PSM 解析与 Mock 0x0082 拒绝、日志缓冲、尝试存储（含 0700/0600 权限与 FailingAttemptStore）；App 自检覆盖启动状态、F-1 锁定/解锁、F-1 写盘失败 fail-closed、终态/日志写盘失败告警、F-6 日志恢复、清除记录、Mock PSM 隔离。
 
 **未覆盖**：CoreBluetooth 真实扫描/连接/L2CAP 流读写、SwiftUI 交互点击、真实设备配对/读配置/EACS、180 秒/120 秒超时与取消的 UI 路径（仅代码核对）、Mock 双机联调。
 
@@ -199,18 +200,18 @@ macos/
       BasicConfig.swift             五字段门禁与全字段展示
       NearbySession.swift           M1–M4、HKDF、加密帧、BasicConfig 复核、单次 EACS 与结果分类
       AttemptRecord.swift           最近一次抹除尝试摘要（编码/解码、阻断策略、脱敏）
-      AttemptStore.swift            应用私有存储（Application Support 文件 / 内存测试实现）
+      AttemptStore.swift            Application Support 文件存储（未启用 App Sandbox；目录 0700 / 文件 0600）/ 内存与故障注入测试实现
       LogBuffer.swift               内存日志（350 行）与 F-6 快照（120 行 / 12000 字符）
       AdvertisementFilter.swift     Apple 0x004C / 0x0F / 0x25 广播过滤
-      PsmParser.swift               Mock PSM 解析（十进制/十六进制，1–65535）
+      PsmParser.swift               Mock PSM 解析（十进制/十六进制，1–65535；parseMock 拒绝 0x0082）
     NearbyErase/                    SwiftUI 应用
       NearbyEraseApp.swift          @main、AppDelegate（激活、抹除中拦截退出）
       AppModel.swift                状态机（扫描/配对/抹除/超时/取消/尝试记录/日志/自检）
-      BluetoothManager.swift        CBCentralManager 扫描、连接、openL2CAPChannel、断开
-      L2CAPStream.swift             CBL2CAPChannel 流的 ByteReader/ByteWriter 轮询实现
+      BluetoothManager.swift        CBCentralManager 扫描、连接、openL2CAPChannel、断开、取消 pending connect
+      L2CAPStream.swift             CBL2CAPChannel 流的 ByteReader/ByteWriter 轮询实现（NSStream 访问串行在私有队列）
       ContentView.swift             主界面与 PIN / 抹除确认 / 尝试记录 / Mock PSM 弹窗
       Theme.swift                   配色与按钮样式
-    ProtocolSelfTest/               离线自测（122 项核心 + 30 项 macOS 专项）
+    ProtocolSelfTest/               离线自测（124 项核心 + 37 项 macOS 专项）
       main.swift
       MockPeer.swift                模拟设备对端（SRP 服务端、BasicConfig、EACS 状态）
       TestSupport.swift             断言、内存管道、记录监听器、会话加密
@@ -235,6 +236,8 @@ macos/
 | 重开 App 后顶部出现“上次抹除尝试尚未确认”横幅，且扫描/配对被拦截 | F-1 跨进程保护：上次尝试（进行中/成功/失败/未知）可能已送达设备 | **先确认设备实际状态**（是否重启、擦除、退出靠近界面或仍停原界面）。确认后点横幅 →“已确认设备状态，解锁”；UNKNOWN/FAILED 时不要借解锁反复重试 |
 | 想删除上次抹除记录 / 日志快照 | 记录存在 `~/Library/Application Support/NearbyErase/` | 点顶部“上次抹除尝试”横幅 →（非锁定状态）“清除记录”；或手动删除该目录下的 `last_attempt` 与 `last_attempt_log` |
 | 抹除中按 `Cmd+Q` 或关闭窗口被拦截 | 安全设计：抹除中不能安全退出 | 等待设备回报或最多 120 秒超时后再退出 |
+| 点“发送抹除命令”后提示“无法写入尝试记录，未发送抹除命令” | F-1 fail-closed：尝试记录写盘失败（磁盘满/权限问题） | 检查磁盘空间与 `~/Library/Application Support/NearbyErase/` 权限后重新扫描再试；此时没有发送任何抹除命令 |
+| 连接阶段点“取消当前操作”或 180 秒超时后卡在“连接中” | 已修复：取消/超时会调用 `cancelPendingConnect()` 取消尚未完成的 CoreBluetooth 连接 | 若仍出现，记录日志并重启 App；本 macOS 传输层尚未真机验证 |
 | 构建报 `Library not loaded: .../BuildServerProtocol.framework` | Command Line Tools 的 `swift-package` 损坏/不完整 | 使用 `./build-app.sh`（会自动寻找 Xcode），或手动设置 `DEVELOPER_DIR` 指向 Xcode |
 | 构建报部署目标/API 不可用 | 系统或 Xcode 版本低于要求 | 当前需要 macOS 13+ 部署目标与支持它的 Xcode；Big Sur 见上文说明 |
 | 抹除后停在“锁定至所有者” | 激活锁的正常表现，不是抹除失败 | 用原绑定账户/所有者凭证激活；本工具不处理激活锁 |
@@ -243,6 +246,7 @@ macos/
 
 - **不保存六位验证码**：只留在内存里用于本次 SRP 计算，不写日志、不写磁盘。
 - **最近一次抹除尝试摘要与日志快照**：只有在你点下“发送抹除命令”、进入抹除流程之后，才会写入 `~/Library/Application Support/NearbyErase/last_attempt` 与 `last_attempt_log`（Mock 版为 `NearbyEraseMock` 目录）：开始/结束时间、目标 UUID、阶段（进行中/成功/失败/未知/未发送）、一行结果摘要（≤160 字符）、最近最多 120 行运行日志快照（≤12000 字符）。不含验证码、会话密钥、SRP 证明或协议负载。重开 App 会显示横幅并恢复日志；非锁定状态下可在横幅弹窗“清除记录”。
+  - **注意**：本 App 未启用 App Sandbox，该目录是普通用户目录下的应用数据目录（不是系统强制隔离的私有容器）；目录权限设为 `0700`、文件权限设为 `0600`，但同一 macOS 用户下的其它进程仍可能读取。**如果 IN_PROGRESS 记录写盘失败，App 会中止抹除流程、不发送 EACS**（fail-closed），并提示检查磁盘空间/权限。
 - **普通运行日志只在内存**：最多 350 行，退出 App 就没了；需要复盘时先点“复制日志”。
 - **不联网**：没有网络权限、没有分析/统计/广告 SDK，也没有网络调用；协议实现不加载 SetupKit 或任何 Apple 私有框架。
 - **日志会含设备 UUID**：分享日志或截图前请手动删除 UUID、设备型号、时间等可能指向具体设备的信息。
@@ -256,4 +260,4 @@ macos/
 
 ---
 
-最后更新：2026-12-26（macOS 原生版首次适配；离线自测 152/152、App 自检 15/15（Mock 16/16）通过；CoreBluetooth 传输与真实设备路径尚未实机验证）。
+最后更新：2026-12-26（macOS 原生版首次适配；离线自测 161/161、App 自检 22/22（Mock 24/24）通过；已修复 F-1 写盘失败 fail-closed、Mock 0x0082 隔离、连接阶段取消/超时、L2CAPStream 跨线程竞态、SecRandomCopyBytes 返回码与存储权限/文案；CoreBluetooth 传输与真实设备路径尚未实机验证）。

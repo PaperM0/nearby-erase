@@ -155,6 +155,16 @@ func testSrpAndCrypto() throws {
     }
     runner.check(wrongAad, "AEAD authenticates the frame header as AAD")
 
+    let rfcKey = try Hex.decode("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f")
+    let rfcNonce = try Hex.decode("070000004041424344454647")
+    let rfcAad = try Hex.decode("50515253c0c1c2c3c4c5c6c7")
+    let rfcPlaintext = Data("Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.".utf8)
+    let rfcCiphertext = try Crypto.chacha20Poly1305Encrypt(key: rfcKey, nonce: rfcNonce, aad: rfcAad, plaintext: rfcPlaintext)
+    runner.checkEquals("d31a8d34648e60db7b86afbc53ef7ec2a4aded51296e08fea9e2b5a736ee62d63dbea45e8ca9671282fafb69da92728b1a71de0a9e060b2905d6a5b67ecd3b3692ddbd7f2d778b8c9803aee328091b58fab324e4fad675945585808b4831d7bc3ff4def08e4b7a9de576d26586cec64b6116"
+        + "1ae10b594f09e26a7e902ecbd0600691",
+        Hex.encode(rfcCiphertext), "AEAD matches RFC 8439 §2.8.2 known-answer vector")
+    runner.check(Crypto.randomBytes(32).count == 32, "randomBytes returns the requested length")
+
     var counter = Data(count: 12)
     try Crypto.incrementNonce(&counter)
     runner.check(counter[0] == 1 && counter[1] == 0, "nonce increments little-endian")
@@ -529,6 +539,9 @@ func testPsmParser() {
     runner.check(PsmParser.parse("abc") == nil, "non-numeric PSM is rejected")
     runner.check(PsmParser.parse("  0x82  ") == 130, "whitespace is trimmed")
     runner.check(PsmParser.parse("") == nil, "empty PSM is rejected")
+    runner.check(PsmParser.parseMock("0x0081") == 129, "mock PSM parser accepts non-production PSM")
+    runner.check(PsmParser.parseMock("0x0082") == nil, "mock PSM parser rejects production PSM 0x0082")
+    runner.check(PsmParser.parseMock("130") == nil, "mock PSM parser rejects decimal 130")
 }
 
 func testLogBuffer() {
@@ -558,6 +571,12 @@ func testAttemptStore() throws {
     runner.check(memory.saveLog("log line") && memory.loadLog() == "log line", "memory store roundtrips log")
     runner.check(memory.clear() && memory.loadAttempt() == nil && memory.loadLog() == nil, "memory store clears both")
 
+    let failing = FailingAttemptStore()
+    runner.check(!failing.saveAttempt(record) && !failing.saveLog("x"), "failing store reports save failures")
+    failing.failAttemptSaves = false
+    failing.failLogSaves = false
+    runner.check(failing.saveAttempt(record) && failing.saveLog("x"), "failing store can be toggled to succeed")
+
     let directory = FileManager.default.temporaryDirectory
         .appendingPathComponent("nearby-erase-test-\(UUID().uuidString)", isDirectory: true)
     defer { try? FileManager.default.removeItem(at: directory) }
@@ -567,6 +586,12 @@ func testAttemptStore() throws {
     runner.check(store.saveAttempt(finished) && store.saveLog("snapshot"), "file store writes attempt and log")
     let reloaded = FileAttemptStore(directory: directory)
     runner.check(reloaded.loadAttempt() == finished && reloaded.loadLog() == "snapshot", "file store reloads from disk")
+    let dirAttributes = try? FileManager.default.attributesOfItem(atPath: directory.path)
+    let dirPerms = (dirAttributes?[.posixPermissions] as? NSNumber)?.intValue
+    let fileAttributes = try? FileManager.default.attributesOfItem(atPath: directory.appendingPathComponent("last_attempt").path)
+    let filePerms = (fileAttributes?[.posixPermissions] as? NSNumber)?.intValue
+    runner.check(dirPerms == 0o700, "file store directory is 0700")
+    runner.check(filePerms == 0o600, "file store attempt file is 0600")
     runner.check(reloaded.clear() && reloaded.loadAttempt() == nil && reloaded.loadLog() == nil, "file store clears both files")
 }
 

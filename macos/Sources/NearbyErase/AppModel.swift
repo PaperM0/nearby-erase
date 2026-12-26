@@ -219,7 +219,7 @@ final class AppModel: ObservableObject {
             }
         }
         if isMockBuild {
-            log("MOCK 测试版：只用于连接另一台安卓上的 Nearby Mock Target；不会擦除真实设备。")
+            log("MOCK 测试版：用于连接另一台安卓上的 Nearby Mock Target；已禁止使用正式 PSM 0x0082，避免误连真实设备。")
         }
     }
 
@@ -379,6 +379,11 @@ final class AppModel: ObservableObject {
             log("配对失败后需要重新扫描，避免使用已轮换的旧地址。")
             return
         }
+        if isMockBuild && targetPsm == NearbySession.psm {
+            toast("Mock 版禁止使用正式 PSM 0x0082")
+            log("MOCK：目标 PSM 为正式 PSM 0x0082，已拒绝连接。")
+            return
+        }
         if !ensureBluetoothReady() { return }
         guard let peripheral = selectedPeripheral else { return }
         let address = selectedAddress ?? "(未知地址)"
@@ -534,16 +539,29 @@ final class AppModel: ObservableObject {
 
     func startErase() {
         if isBusy || phase != .paired || !sessionHeld { return }
+        if isMockBuild && targetPsm == NearbySession.psm {
+            toast("Mock 版禁止使用正式 PSM 0x0082")
+            log("MOCK：目标 PSM 为正式 PSM 0x0082，已拒绝发送抹除命令。")
+            return
+        }
         guard let session = heldSession, let connection = heldConnection,
               let config = heldConfig, config.audited else { return }
         lastCycleEacsAttempted = true
-        rescanRequired = false
+        rescanRequired = true
         flags.reset()
         operationConnection = connection
         configReauditPending = true
         operationToken += 1
         let token = operationToken
-        recordAttemptStart(address: selectedAddress ?? AttemptRecord.unknownAddress)
+        // F-1 fail-closed: persist IN_PROGRESS before any erase work. If the
+        // record cannot be written, abort without sending EACS.
+        guard recordAttemptStart(address: selectedAddress ?? AttemptRecord.unknownAddress) else {
+            log("无法写入尝试记录，已中止抹除流程（未发送抹除命令）。请检查磁盘空间/权限后重新扫描再试。")
+            closeHeldSession(clearConfig: true)
+            setState(.failed, "未发送", .red, "无法写入尝试记录，未发送抹除命令。请检查磁盘空间/权限后重新扫描后再试。")
+            return
+        }
+        rescanRequired = false
         setState(.erasing, "抹除中", .red, "正在复核配置；通过后才发送唯一一次 EACS 命令，请等待设备回报。")
         log("用户已确认。重读配置后将发送唯一一次 EACS 命令。")
         persistAttemptLog()
@@ -675,24 +693,32 @@ final class AppModel: ObservableObject {
         return true
     }
 
-    private func recordAttemptStart(address: String) {
+    /// Persists the IN_PROGRESS record before any erase work. Returns false if
+    /// the record could not be written; callers must abort without sending.
+    @discardableResult
+    func recordAttemptStart(address: String) -> Bool {
         let record = AttemptRecord.start(address: address, now: nowMillis())
+        guard attemptStore.saveAttempt(record) else { return false }
         activeAttempt = record
         previousAttempt = nil
         previousAttemptAcknowledged = true
-        attemptStore.saveAttempt(record)
         attemptStore.clearLog()
+        return true
     }
 
     private func recordAttemptFinished(_ phase: String, _ detail: String) {
         guard let active = activeAttempt else { return }
         guard let finished = try? active.finish(phase: phase, detail: detail, now: nowMillis()) else { return }
         activeAttempt = finished
-        attemptStore.saveAttempt(finished)
+        if !attemptStore.saveAttempt(finished) {
+            log("警告：无法更新尝试记录（磁盘或权限问题）；磁盘上仍保留“进行中”记录，下次启动会继续锁定扫描。")
+        }
     }
 
     private func persistAttemptLog() {
-        attemptStore.saveLog(logBuffer.snapshot())
+        if !attemptStore.saveLog(logBuffer.snapshot()) {
+            log("警告：无法保存日志快照（磁盘或权限问题）。")
+        }
     }
 
     private func nowMillis() -> Int64 {
@@ -726,7 +752,12 @@ final class AppModel: ObservableObject {
 
     func setMockPsm(_ raw: String) -> Bool {
         guard isMockBuild else { return false }
-        guard let parsed = PsmParser.parse(raw) else { return false }
+        guard let parsed = PsmParser.parseMock(raw) else {
+            if PsmParser.parse(raw) == NearbySession.psm {
+                log("MOCK：拒绝把目标 PSM 设为正式 PSM 0x0082（避免误连真实设备）。")
+            }
+            return false
+        }
         targetPsm = parsed
         activeSheet = nil
         log(String(format: "MOCK：目标 PSM 设为 0x%04X（%d）。", parsed, parsed))
@@ -743,6 +774,7 @@ final class AppModel: ObservableObject {
         if isBusy {
             flags.cancel()
             cancelPinPrompt()
+            bluetooth.cancelPendingConnect()
             if let connection = operationConnection {
                 connection.close()
                 bluetooth.closeConnection(connection)
@@ -837,6 +869,7 @@ final class AppModel: ObservableObject {
             self.flags.timeout()
             self.log("操作等待超时（\(seconds) 秒），正在断开连接…")
             self.cancelPinPrompt()
+            self.bluetooth.cancelPendingConnect()
             if let connection = self.operationConnection {
                 connection.close()
                 self.bluetooth.closeConnection(connection)
@@ -1003,9 +1036,32 @@ final class AppModel: ObservableObject {
         unlocked.clearAttemptRecord()
         check(unlocked.previousAttempt == nil && notSentStore.loadAttempt() == nil, "clearAttemptRecord removes stored record")
 
+        // F-1 fail-closed: a failed IN_PROGRESS write must abort before EACS.
+        let failingStore = FailingAttemptStore()
+        let failingModel = AppModel(attemptStore: failingStore, enableBluetooth: false)
+        check(!failingModel.recordAttemptStart(address: "UUID-FAIL"), "recordAttemptStart fails closed when persistence fails")
+        check(failingModel.activeAttempt == nil && failingModel.previousAttempt == nil, "failed persistence leaves no active attempt")
+        let okStore = MemoryAttemptStore()
+        let okModel = AppModel(attemptStore: okStore, enableBluetooth: false)
+        check(okModel.recordAttemptStart(address: "UUID-OK"), "recordAttemptStart succeeds when persistence works")
+        check(okModel.activeAttempt?.phase == AttemptRecord.phaseInProgress
+                && okStore.loadAttempt()?.phase == AttemptRecord.phaseInProgress,
+              "successful persistence writes IN_PROGRESS before erase")
+
+        let flakyStore = FailingAttemptStore(failAttemptSaves: false, failLogSaves: false)
+        let flakyModel = AppModel(attemptStore: flakyStore, enableBluetooth: false)
+        check(flakyModel.recordAttemptStart(address: "UUID-FLAKY"), "flaky store starts with working saves")
+        flakyStore.failAttemptSaves = true
+        flakyStore.failLogSaves = true
+        flakyModel.recordAttemptFinished(AttemptRecord.phaseUnknown, "断线")
+        check(flakyModel.logLines.contains { $0.contains("无法更新尝试记录") }, "failed terminal save logs a warning")
+        flakyModel.persistAttemptLog()
+        check(flakyModel.logLines.contains { $0.contains("无法保存日志快照") }, "failed log snapshot logs a warning")
+
         if AppModel.mockBuild {
             check(unlocked.setMockPsm("0x0081") && unlocked.targetPsm == 0x81, "mock build accepts editable PSM")
             check(!unlocked.setMockPsm("0") && unlocked.targetPsm == 0x81, "mock build rejects invalid PSM")
+            check(!unlocked.setMockPsm("0x0082") && unlocked.targetPsm == 0x81, "mock build rejects production PSM 0x82")
         } else {
             check(!unlocked.setMockPsm("129") && unlocked.targetPsm == 0x82, "normal build keeps PSM fixed at 0x82")
         }

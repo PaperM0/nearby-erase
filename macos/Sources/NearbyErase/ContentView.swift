@@ -528,7 +528,7 @@ struct AttemptDialogView: View {
                 .font(.system(size: 12, design: .monospaced))
                 .foregroundStyle(Theme.textMuted)
                 .textSelection(.enabled)
-                Text("该记录只保存在本机应用私有存储中，不含验证码或密钥。")
+                Text("该记录只保存在本机用户目录的 NearbyErase 数据目录中（未启用 App Sandbox），不含验证码或密钥。")
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.textFaint)
                 HStack {
@@ -571,7 +571,7 @@ struct MockPsmDialogView: View {
             Text("Mock 测试：目标 PSM")
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(Theme.textMain)
-            Text("填另一台安卓上 Nearby Mock Target 显示的动态 PSM。\n支持十进制（如 129）或十六进制（如 0x0081）。\n正式版/调试版固定使用 Apple 的 0x0082，只有 MOCK 测试版能改这个值。")
+            Text("填另一台安卓上 Nearby Mock Target 显示的动态 PSM。\n支持十进制（如 129）或十六进制（如 0x0081）。\n正式版/调试版固定使用 Apple 的 0x0082；Mock 版禁止使用 0x0082，避免误连真实设备。")
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -589,7 +589,9 @@ struct MockPsmDialogView: View {
                 Spacer()
                 Button("取消") { model.activeSheet = nil }
                 Button("确定") {
-                    if !model.setMockPsm(input) {
+                    if PsmParser.parse(input) == NearbySession.psm {
+                        error = "Mock 版不能使用正式 PSM 0x0082（避免误连真实设备）"
+                    } else if !model.setMockPsm(input) {
                         error = "输入 1–65535 的十进制，或 0x 开头的十六进制"
                     }
                 }

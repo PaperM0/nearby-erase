@@ -15,4 +15,12 @@ public enum PsmParser {
         guard let parsed = value, parsed >= 1 && parsed <= 65535 else { return nil }
         return parsed
     }
+
+    /// Mock-build target PSM: same syntax as `parse`, but rejects the
+    /// production Apple PSM 0x0082 so the mock build cannot accidentally
+    /// connect to a real device and send EACS.
+    public static func parseMock(_ raw: String?) -> Int? {
+        guard let value = parse(raw), value != 0x82 else { return nil }
+        return value
+    }
 }

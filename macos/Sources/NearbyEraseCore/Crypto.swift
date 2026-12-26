@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import Security
 
 /// Cryptographic primitives used by the pairing and encrypted-frame layers.
 public enum Crypto {
@@ -11,9 +12,10 @@ public enum Crypto {
     public static func randomBytes(_ count: Int) -> Data {
         var data = Data(count: count)
         if count > 0 {
-            _ = data.withUnsafeMutableBytes { buffer in
+            let status = data.withUnsafeMutableBytes { buffer -> OSStatus in
                 SecRandomCopyBytes(kSecRandomDefault, count, buffer.baseAddress!)
             }
+            precondition(status == errSecSuccess, "SecRandomCopyBytes failed (\(status))")
         }
         return data
     }

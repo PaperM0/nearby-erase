@@ -1,7 +1,7 @@
 import Foundation
 
-/// App-private persistence for the last erase attempt and its log snapshot
-/// (macOS counterpart of the Android SharedPreferences keys).
+/// Persistence for the last erase attempt and its log snapshot (macOS
+/// counterpart of the Android SharedPreferences keys).
 public protocol AttemptStoring: AnyObject {
     func loadAttempt() -> AttemptRecord?
     func loadLog() -> String?
@@ -13,6 +13,10 @@ public protocol AttemptStoring: AnyObject {
 
 /// Stores two plain-text files under Application Support:
 /// `last_attempt` (AttemptRecord.encode) and `last_attempt_log`.
+///
+/// The app is not sandboxed, so this is a user-level data directory (not an
+/// OS-enforced private container). The directory is created with 0700 and the
+/// files with 0600 permissions to limit access by other users on the Mac.
 public final class FileAttemptStore: AttemptStoring {
     public let directory: URL
     private let attemptURL: URL
@@ -31,7 +35,20 @@ public final class FileAttemptStore: AttemptStoring {
     }
 
     private func ensureDirectory() {
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
+                                                 attributes: [.posixPermissions: 0o700])
+        try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
+    }
+
+    private func write(_ data: Data, to url: URL) -> Bool {
+        ensureDirectory()
+        do {
+            try data.write(to: url, options: .atomic)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            return true
+        } catch {
+            return false
+        }
     }
 
     public func loadAttempt() -> AttemptRecord? {
@@ -45,24 +62,12 @@ public final class FileAttemptStore: AttemptStoring {
 
     @discardableResult
     public func saveAttempt(_ record: AttemptRecord) -> Bool {
-        ensureDirectory()
-        do {
-            try Data(record.encode().utf8).write(to: attemptURL, options: .atomic)
-            return true
-        } catch {
-            return false
-        }
+        write(Data(record.encode().utf8), to: attemptURL)
     }
 
     @discardableResult
     public func saveLog(_ snapshot: String) -> Bool {
-        ensureDirectory()
-        do {
-            try Data(snapshot.utf8).write(to: logURL, options: .atomic)
-            return true
-        } catch {
-            return false
-        }
+        write(Data(snapshot.utf8), to: logURL)
     }
 
     @discardableResult
@@ -132,4 +137,31 @@ public final class MemoryAttemptStore: AttemptStoring {
         logText = nil
         return true
     }
+}
+
+/// Fault-injection store for testing fail-closed persistence paths.
+public final class FailingAttemptStore: AttemptStoring {
+    public var failAttemptSaves: Bool
+    public var failLogSaves: Bool
+
+    public init(failAttemptSaves: Bool = true, failLogSaves: Bool = true) {
+        self.failAttemptSaves = failAttemptSaves
+        self.failLogSaves = failLogSaves
+    }
+
+    public func loadAttempt() -> AttemptRecord? { nil }
+
+    public func loadLog() -> String? { nil }
+
+    @discardableResult
+    public func saveAttempt(_ record: AttemptRecord) -> Bool { !failAttemptSaves }
+
+    @discardableResult
+    public func saveLog(_ snapshot: String) -> Bool { !failLogSaves }
+
+    @discardableResult
+    public func clearLog() -> Bool { true }
+
+    @discardableResult
+    public func clear() -> Bool { true }
 }
