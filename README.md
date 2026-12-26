@@ -2,30 +2,38 @@
 
 用一台 Android 10+ 手机当“附近设备”，对停在“附近恢复 / 两台设备靠近”界面的**自有** iPhone / iPad 复现 Nearby Recovery EACS 研究路径：扫描广播、BLE L2CAP 直连、Pair-Setup、读取并校验 BasicConfig，最后在你明确确认后发送**唯一一次** `NeRDCommandEACS`。
 
-当前版本 `0.1.1-experimental`（`versionCode 2`），包名 `com.papermo.nearbyerase`；另有无 Apple 设备用的 Mock 变体 `com.papermo.nearbyerase.mock` 与配套 `mock-target` 模块（见“无 Apple 设备：双机 Mock 测试”）。GitHub 仓库：<https://github.com/PaperM0/nearby-erase>；`v0.1.0-experimental` 是 **Latest 正式 Release**（**0.1.0 有实机成功记录**）；`v0.1.1-experimental` 是预发布（**仅离线/回环验证，未真机测试**）。
+当前版本 `0.1.1-experimental`（`versionCode 2`），包名 `com.papermo.nearbyerase`；另有无 Apple 设备用的 Mock 变体 `com.papermo.nearbyerase.mock` 与配套 `mock-target` 模块（见“无 Apple 设备：双机 Mock 测试”）。GitHub 仓库：<https://github.com/PaperM0/nearby-erase>；`v0.1.0-experimental` 是 **Latest 正式 Release**（有实机成功记录）；`v0.1.1-experimental` 是预发布（**已有 1 例实机成功：Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1**）。
+
+> ## ⛔ 不能用来绕过密码锁，也不能用来绕过激活锁
+>
+> 本工具**不是解锁工具**：它不解屏幕锁、不破解/清除/绕过密码、不绕过 Apple ID 或激活锁，也不会帮你进入“附近恢复”界面。它只适用于**已经进入“附近恢复 / 两台设备靠近”界面、你能看到目标屏幕上六位验证码的自有设备**。抹除完成后，设备仍可能停在“锁定至所有者”，需要原绑定账户/所有者凭证才能激活。不要拿别人的设备试。
 
 **欢迎 fork、开 issue、提 PR！** 尤其是真实设备测试报告（脱敏的）、协议证据、安全审查和兼容性反馈；详见 [CONTRIBUTING.md](CONTRIBUTING.md)。本工程自己的代码与文档采用 **MIT License**（见 [LICENSE](LICENSE)）。
 
 > 本文里“上游”指本项目参考的三个公开仓库：`dreampiggy/nearby-recovery-eacs`、`rhcp011235/erase-tool`、`MchinaMd57764/version-safe-erase`；“本工程”指这个 Android 项目。上游实机结果和本工程验证是两回事，下面分开写。
 
-> **实机记录（2026-12-23）：** 用户用 `0.1.0-experimental` APK 在 Android 15 手机上对 **iPhone 16 Pro / iOS 27.3** 完成 扫描 → L2CAP → Pair-Setup → BasicConfig → EACS，设备回报 `NeRDStateEACSSuccess`，用户确认擦除完成且系统版本保留。仅此一例；`0.1.1-experimental` 未真机测试。详见 [docs/REAL-DEVICE-TEST-2026-12-23.md](docs/REAL-DEVICE-TEST-2026-12-23.md)。
+> **实机记录：**
+> - 2026-12-23：`0.1.0-experimental`，Android 15 → **iPhone 16 Pro / iOS 27.3**；扫描 → L2CAP → Pair-Setup → BasicConfig → EACS，收到 `NeRDStateEACSSuccess`，用户确认擦除完成且版本保留。
+> - 2026-12-26：`0.1.1-experimental`，**Android 12 · Sharp AQUOS sense4 lite（SH-RM15）→ iPhone 15 Pro / iOS 26.0.1**；同样收到 `NeRDStateEACSSuccess`，用户确认擦除完成且版本保留。
+>
+> 共 2 例；两例都只适用于已进入“附近恢复”界面的自有设备，**不能用来绕过密码锁或激活锁**。其它组合仍不保证，0.1.1 的 F-1 跨进程异常路径尚未单独真机走查。详见 [2026-12-23 记录](docs/REAL-DEVICE-TEST-2026-12-23.md) 与 [2026-12-26 记录](docs/REAL-DEVICE-TEST-2026-12-26.md)。
 
 | 速览 | 状态 |
 | --- | --- |
 | 最低系统 | Android 10（API 29），需要真机 BLE |
 | 协议实现 | 独立 Java 实现，不调用 SetupKit、不联网 |
-| 本工程真机验证 | **1 例成功（用户自测）**：`0.1.0-experimental` APK，Android 15 手机 → **iPhone 16 Pro / iOS 27.3**；扫描、L2CAP、Pair-Setup、BasicConfig、EACS 全走通，收到 `NeRDStateEACSSuccess`，用户确认擦除完成且版本保留。仅此一例；`0.1.1-experimental` 未真机测试 |
+| 本工程真机验证 | **2 例成功（用户自测）**：① `0.1.0`：Android 15 → iPhone 16 Pro / iOS 27.3；② `0.1.1`：Android 12 · Sharp AQUOS sense4 lite（SH-RM15）→ iPhone 15 Pro / iOS 26.0.1。两例均走通扫描/L2CAP/Pair-Setup/BasicConfig/EACS，收到 `NeRDStateEACSSuccess`，并确认擦除完成、版本保留；其它组合不保证 |
 | 离线自测 | **122 / 122 通过**（协议向量、模拟对端全流程、错误/无回报/门禁、二次发送拒绝、F-8 边界、AttemptRecord 策略、加密阶段控制帧噪声；超时逻辑仅代码核对） |
 | Mock 双机测试 | 提供 `mock` 客户端变体与 `mock-target` 安卓对端（离线回环 77 / 77 通过）；**尚未做两台真机的 BLE 广播/L2CAP 联调** |
-| 真正发送 EACS | **本工程真机 1 例成功**（0.1.0 APK，Android 15 → iPhone 16 Pro / iOS 27.3）：收到 `NeRDStateEACSSuccess`，用户确认擦除完成、系统版本保留在 27.3；0.1.1 尚未真机测试 |
+| 真正发送 EACS | **本工程真机 2 例成功**：0.1.0（Android 15 → iPhone 16 Pro / iOS 27.3）与 0.1.1（Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1）均收到 `NeRDStateEACSSuccess`，确认擦除完成、版本分别保留在 27.3 / 26.0.1 |
 
 ## 重要警告
 
+- **⛔ 不能用于绕过密码锁，也不能用于绕过激活锁。** 本工具不会解锁屏幕、破解/清除/绕过锁屏密码，不会绕过 Apple ID、激活锁或“锁定至所有者”；它不是 Apple 官方工具的替代品，也不绕过任何账户验证。抹除后设备仍可能停在“锁定至所有者”界面，需要原绑定账户或所有者凭证才能激活。
 - **会清空目标设备的全部数据，无法恢复。** 只在你拥有或有权管理的设备上使用。
-- **只适用于已进入“附近恢复 / 两台设备靠近”界面的设备。** 普通 DFU / 恢复模式（线缆 + 电脑图标）不是这个界面；本工具也不是 Apple 官方恢复工具的替代品。
-- **不绕过激活锁。** 抹除后设备仍可能停在“锁定至所有者”界面，需要原绑定账户或所有者凭证才能激活。
-- **不保证保留系统版本。** 本工程已有 1 例成功保留（iPhone 16 Pro / iOS 27.3），上游也有个别案例；但那是特定设备 + 系统 + 路径的观察结果，不是承诺。
-- **已有实机成功案例，但仅一例。** 2026-12-23 用户用 0.1.0-experimental APK 在 Android 15 → iPhone 16 Pro（iOS 27.3）完成 EACS，擦除完成且版本保留。其它 Android / iPhone / iPad / 系统组合仍未经测试；`0.1.1-experimental` 也没有真机记录。别把这一例外推成“所有设备都能成功”。
+- **只适用于已进入“附近恢复 / 两台设备靠近”界面的设备。** 普通 DFU / 恢复模式（线缆 + 电脑图标）不是这个界面；工具不能帮你把设备弄进这个界面。
+- **不保证保留系统版本。** 本工程已有 2 例成功保留（iOS 27.3 / 26.0.1），上游也有个别案例；但那是特定设备 + 系统 + 路径的观察结果，不是承诺。
+- **已有 2 例实机成功，但仍只是两例。** 2026-12-23 的 0.1.0（Android 15 → iPhone 16 Pro / iOS 27.3）与 2026-12-26 的 0.1.1（Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1）均擦除完成且版本保留。其它 Android / iPhone / iPad / 系统组合仍未经测试；0.1.1 的 F-1 跨进程异常路径也未单独真机走查。别把这两例外推成“所有设备都能成功”。
 - **不要连续重试。** 失败、超时或断线后，设备可能已经收到命令，也可能进入冷却。重复尝试只会让情况更糟。
 - **不要拿别人的设备试。** 需要目标屏幕上的六位码，但这只能证明你能看到屏幕，不代表你有权处置这台设备。
 
@@ -48,15 +56,15 @@
 
 | 事项 | 状态 | 依据 |
 | --- | --- | --- |
-| `0x004C` + `0x0F/0x25` 广播发现 | **本工程真机成功**（0.1.0；Android 15 → iPhone 16 Pro / iOS 27.3） | [docs/REAL-DEVICE-TEST-2026-12-23.md](docs/REAL-DEVICE-TEST-2026-12-23.md) |
-| BLE L2CAP CoC（PSM `0x82`）连接 | **本工程真机成功**（同组合、0.1.0 APK）；上游 Android 参考的旧说法矛盾见下 | [docs/REAL-DEVICE-TEST-2026-12-23.md](docs/REAL-DEVICE-TEST-2026-12-23.md) |
-| Pair-Setup M1–M4、六位码、加密会话 | **本工程真机成功**（同组合、0.1.0 APK）：六位码、加密会话与 BasicConfig 均走通；0.1.1 尚未真机验证 | [docs/REAL-DEVICE-TEST-2026-12-23.md](docs/REAL-DEVICE-TEST-2026-12-23.md) |
-| BasicConfig 读取 | **本工程真机成功**（同组合）：门禁五项通过；额外观察到 `NeRDRecoveryDisabled=false`、`NeRDSupportsSlowRoll=true` | [docs/REAL-DEVICE-TEST-2026-12-23.md](docs/REAL-DEVICE-TEST-2026-12-23.md) |
-| 发送 `NeRDCommandEACS` | **本工程真机 1 例成功**（0.1.0 APK，同组合）：收到 `NeRDStateEACSSuccess`；0.1.1 尚未真机测试 | [docs/REAL-DEVICE-TEST-2026-12-23.md](docs/REAL-DEVICE-TEST-2026-12-23.md) |
-| 抹除完成、系统版本保留、激活 | 本工程 1 例：用户确认擦除完成、版本保留在 iOS 27.3；激活锁/最终激活结果未记录；其它组合不保证 | [docs/REAL-DEVICE-TEST-2026-12-23.md](docs/REAL-DEVICE-TEST-2026-12-23.md) |
+| `0x004C` + `0x0F/0x25` 广播发现 | **本工程真机 2 例成功**（0.1.0 与 0.1.1 各一） | [2026-12-23](docs/REAL-DEVICE-TEST-2026-12-23.md)、[2026-12-26](docs/REAL-DEVICE-TEST-2026-12-26.md) |
+| BLE L2CAP CoC（PSM `0x82`）连接 | **本工程真机 2 例成功**（0.1.0：Android 15 → iPhone 16 Pro / 27.3；0.1.1：Android 12 Sharp SH-RM15 → iPhone 15 Pro / 26.0.1）；上游 Android 参考的旧说法矛盾见下 | 同上 |
+| Pair-Setup M1–M4、六位码、加密会话 | **本工程真机 2 例成功**（0.1.0 与 0.1.1 各一）：六位码、加密会话与 BasicConfig 均走通 | 同上 |
+| BasicConfig 读取 | **本工程真机 2 例成功**：门禁五项通过；0.1.0 额外观察到 `NeRDRecoveryDisabled=false`、`NeRDSupportsSlowRoll=true` | 同上 |
+| 发送 `NeRDCommandEACS` | **本工程真机 2 例成功**（0.1.0 与 0.1.1 各一）：均收到 `NeRDStateEACSSuccess` | 同上 |
+| 抹除完成、系统版本保留、激活 | 本工程 2 例：用户确认擦除完成、版本分别保留在 iOS 27.3 与 26.0.1；激活锁/最终激活结果未记录；其它组合不保证 | 同上 |
 | 本工程离线自测 | **122 / 122 通过**（JDK 17；0.1.0 的 87 项 + 0.1.1 新增 35 项） | `tools/ProtocolSelfTest.java` |
 | Mock 回环测试 | **77 / 77 通过**（客户端 `NearbySession` ↔ 同源 `MockPeerSession`，非独立对端） | `mock-target/tools/MockLoopbackTest.java` |
-| 本工程真机 | **1 例成功**（0.1.0 APK；Android 15 → iPhone 16 Pro / iOS 27.3）；0.1.1 无真机记录 | 2026-12-23 用户自测；[docs/REAL-DEVICE-TEST-2026-12-23.md](docs/REAL-DEVICE-TEST-2026-12-23.md) |
+| 本工程真机 | **2 例成功**：0.1.0（Android 15 → iPhone 16 Pro / iOS 27.3）与 0.1.1（Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1）；0.1.1 的 F-1 跨进程异常路径未单独走查。成功仅指在已进入附近恢复界面的设备上执行擦除，**不代表可以绕过密码锁或激活锁** | 2026-12-23、2026-12-26 用户自测；两份 REAL-DEVICE-TEST 记录 |
 | 独立静态复核（14:05 快照 + §9 修复后复核 + §9.6 追加复核） | 协议逐项与参考一致；无阻断/高危问题。F-2/F-3/F-4/F-5/F-7/F-9 已修复；F-8 部分修复（4 项）；F-10 部分修复；F-1/F-6 未解决；N-1～N-6 已在 §9 后进一步处理并经 §9.6 追加复核确认；N-4 的 token 校验已在 §9.6 后补上（lead 自检）。**0.1.1 自行处理了 F-1/F-6 并补齐 F-8 断言，未再经过 reviewer 复核** | [docs/independent-review.md](docs/independent-review.md)（静态审查 + 离线测试，非实机验收） |
 | Android 各厂商 BLE / L2CAP CoC / 权限差异 | 未验证 | 仅按 API 29+ 编写并离线测试 |
 
@@ -110,7 +118,7 @@ F-8 的四处修复（跳过 `PS_CONFIG(8)`、整数版本、重复键首值、s
 - **F-1 已处理（0.1.1，lead 自测，未经独立复核）。** 进入抹除流程（点下“发送抹除命令”）时，先把 `AttemptRecord`（开始/结束时间、BLE 地址、阶段 `IN_PROGRESS/SUCCESS/FAILURE/UNKNOWN/NOT_SENT`、一行摘要）写入应用私有 SharedPreferences（`commit()`），结果出来后更新阶段。重开 App 时若记录存在：顶部显示横幅；除 `NOT_SENT` 外都会**锁定新的扫描/配对**，直到用户在横幅弹窗点“已确认设备状态，解锁”（仅内存解锁，下次启动会再次要求）；非锁定状态下可“清除记录”。**取舍**：解锁只是确认“我看过设备状态”，App 仍不强制冷却计时；`IN_PROGRESS`（进程被杀/崩溃）也按保守的“可能已送达”处理；SharedPreferences 写入不在 JVM 自测内（策略类 `AttemptRecord` 在自测内）。
 - **F-6 已处理（0.1.1，同上）。** 进入抹除流程时与 `finishErase` 时把最近 120 行日志快照（≤ 12000 字符）存入同一私有 SharedPreferences；重开 App 自动恢复到日志区并加“上次会话保存的抹除流程日志”分隔行；`NOT_SENT` 等结果摘要也会显示在横幅弹窗。普通扫描/配对日志仍只在内存（最多 350 行）。快照含 BLE 地址，不含验证码或密钥；“清除记录”会同时删除记录与日志快照。
 - **T-1 上游 Android 实机验证说法矛盾未定论。** 见上文和 [docs/PROTOCOL.md](docs/PROTOCOL.md) §3.2；本工程不把它当既定事实。
-- 审查与复核都是静态/离线工作，没有真机验收；F-1/F-6 的 0.1.1 实现与 Mock 变体都还没有真机/双机联调记录，T-1 仍未解决。协议层仍保留的边界差异见 [docs/PROTOCOL.md](docs/PROTOCOL.md) §9.2，N-1～N-6 的后续处理见 §9.4，追加复核见 [docs/independent-review.md](docs/independent-review.md) §9.6；0.1.1 变更见 [docs/PROTOCOL.md](docs/PROTOCOL.md) §14。
+- 审查与复核都是静态/离线工作，没有独立真机验收；0.1.1 的**正常流程**已有 1 例真机成功（2026-12-26），但 F-1/F-6 的跨进程异常路径与 Mock 双机联调仍没有真机记录，T-1 仍未解决。协议层仍保留的边界差异见 [docs/PROTOCOL.md](docs/PROTOCOL.md) §9.2，N-1～N-6 的后续处理见 §9.4，追加复核见 [docs/independent-review.md](docs/independent-review.md) §9.6；0.1.1 变更见 [docs/PROTOCOL.md](docs/PROTOCOL.md) §14。
 
 ## 安装
 
@@ -123,7 +131,7 @@ F-8 的四处修复（跳过 `PS_CONFIG(8)`、整数版本、重复键首值、s
 
 ### 安装 APK
 
-`v0.1.0-experimental` 已设为 **Latest 正式 Release**（有实机成功记录）；`v0.1.1-experimental` 仍是预发布（仅离线/回环验证，未真机测试）；下面的文件都在项目根目录 `nearby-erase-android/dist/` 下（本机构建、debug 证书签名）：
+`v0.1.0-experimental` 已设为 **Latest 正式 Release**（有实机成功记录）；`v0.1.1-experimental` 仍是预发布（已有 1 例实机成功）；下面的文件都在项目根目录 `nearby-erase-android/dist/` 下（本机构建、debug 证书签名）：
 
 | 文件 | 说明 |
 | --- | --- |
@@ -158,7 +166,7 @@ Get-Content dist\SHA256SUMS.txt
 - 所有 APK 都使用**本机 debug 证书**签名（release 版也复用了 debug 签名），仅供个人 sideload；不要把它们当正式发布包公开分发。要正式分发，请换成你自己的 keystore，并相应修改 `app/build.gradle.kts` 里 release 的签名配置。正式版（debug / release）与 mock 版使用同一个 debug 证书，但**包名不同**，可以装在同一台手机上。
 - 构建产物在 `app/build/`、`mock-target/build/` 下，已被 `.gitignore` 忽略；`dist/` 中同时保留 0.1.0 与 0.1.1 的交付文件：上一版 `NearbyErase-0.1.0-experimental.apk`、`NearbyErase-0.1.0-experimental-debug.apk`、`nearby-erase-android-0.1.0-experimental-src.zip` 原样保留（与 GitHub Release 资产一致，SHA-256 未变），新增 0.1.1 的四个 APK 与源码包。`SHA256SUMS.txt` 列出全部 8 个文件。
 - 装之前确认 APK 来源是你自己构建的产物；不要用来路不明的二次打包版本碰自己的设备。
-- **真机状态**：`0.1.0-experimental` 有 1 例成功（Android 15 → iPhone 16 Pro / iOS 27.3，用户自测；擦除完成、版本保留）；`0.1.1-experimental` 尚未真机测试。详见 [docs/REAL-DEVICE-TEST-2026-12-23.md](docs/REAL-DEVICE-TEST-2026-12-23.md)。
+- **真机状态**：`0.1.0-experimental` 有 1 例成功（Android 15 → iPhone 16 Pro / iOS 27.3）；`0.1.1-experimental` 也有 1 例成功（Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1）。两例均由用户自测并确认擦除完成、版本保留。详见 [2026-12-23](docs/REAL-DEVICE-TEST-2026-12-23.md) 与 [2026-12-26](docs/REAL-DEVICE-TEST-2026-12-26.md) 记录。
 
 ## 无 Apple 设备：双机 Mock 测试（0.1.1 新增）
 
@@ -218,7 +226,7 @@ Get-Content dist\SHA256SUMS.txt
 ### 4. 确认抹除
 
 1. 只有“会话保持 + 配置校验通过”时，“抹除…”按钮才可点。
-2. 点“抹除…”后会弹出确认框：确认设备归属、接受无法保留系统版本、并提示风险。（注意：0.1.1 APK 内的提示文案仍写“尚未有公开的 Android 实机验证结果”，属于旧文案；下一版会改成“已有 1 例成功，但其它组合仍不保证”。）
+2. 点“抹除…”后会弹出确认框：确认设备归属、接受无法保留系统版本、并提示风险。（注意：0.1.1 APK 内的提示文案仍写“尚未有公开的 Android 实机验证结果”，属于旧文案；目前已有 2 例成功记录，下一版会改成“已有成功记录，但其它组合仍不保证”。）
 3. 必须**勾选确认项**，并在输入框里输入大写 `ERASE`，再点“发送抹除命令”。
 4. 点下之后，App 会**重新读取并复核 BasicConfig**；只有复核通过，才会发送唯一一次 `NeRDCommandEACS`。发送后只等待设备回报，不重试、不发送兜底命令。
 5. 抹除过程中“断开”按钮与返回键都会被拦截，最多等 120 秒；这期间不要重复点击，也不要同时开其它恢复工具。
@@ -336,7 +344,7 @@ mock-target/build/outputs/apk/debug/mock-target-debug.apk   # 假目标对端
 
 - 默认产出的是 debug 签名 APK，只能个人 sideload。
 - `app/build.gradle.kts` 里 release 构建目前也复用了 debug 签名；正式分发前请换自己的 keystore，并修改 release 的 `signingConfig`。
-- 本次 `0.1.1-experimental` 已作为预发布上传 GitHub Releases（仅离线/回环验证，未真机测试）；`v0.1.0-experimental` 已发布并有 1 例实机成功记录。`dist/` 里是 debug 证书签名的交付包（见“安装”），不是正式商店发布包；不要公开分发这些 debug 签名产物。
+- 本次 `0.1.1-experimental` 已作为预发布上传 GitHub Releases（已有 1 例实机成功）；`v0.1.0-experimental` 是 Latest 正式 Release，有 1 例实机成功记录。`dist/` 里是 debug 证书签名的交付包（见“安装”），不是正式商店发布包；不要公开分发这些 debug 签名产物。
 - APK 构建于 2026-12-23 00:36（含 0.1.1 的跨进程尝试记录/日志快照、F-8 自测与 Mock 构建整合）；release 97,762 字节、debug 215,037 字节、mock 216,157 字节；`mock-target` APK 构建于 2026-12-21 18:55、155,656 字节（该模块本轮未改动）。如果你要核对产物，请以 `dist/SHA256SUMS.txt` 和实际构建时间为准，或直接按本仓库源码重新构建。
 
 离线协议自测（不需要蓝牙或设备）：
@@ -434,8 +442,8 @@ LICENSE                        MIT License（本工程代码与文档）
 - **F-6 日志快照**：进入抹除流程及 `finishErase` 时保存最近 120 行日志（≤12000 字符）到同一私有 SharedPreferences；重开 App 自动恢复到日志区并加分隔行。普通运行日志仍只在内存。
 - **F-8 断言补齐**：`tools/ProtocolSelfTest.java` 增加 `testAuditEdgeCases`（6 项：OPACK 重复键取首值、SRP salt > 64 拒绝、`NeRDVersionKey` 必须整数 2）、`testAttemptRecord`（23 项编码/解码/阻断策略/脱敏/时间格式断言）、`testSessionSkipsControlNoiseInEncryptedPhase`（6 项：加密阶段在 BasicConfig 响应与 EACS 状态前插入 NOOP + PS_CONFIG）；自测 87 → 122 项，全部通过。
 - **Mock 双机测试整合**：根 README 新增“无 Apple 设备：双机 Mock 测试”章节；`dist/` 新增 `NearbyErase-0.1.1-experimental-mock.apk` 与 `NearbyMockTarget-0.1.0-mock.apk`；应用版本 `0.1.1-experimental`（versionCode 2）；日志首行的版本字符串改用 `BuildConfig.VERSION_NAME`（去掉硬编码的 `BuildConfigVersion`）。
-- **验证**：`ProtocolSelfTest` 122/122，`MockLoopbackTest` 77/77；`:app:assembleDebug/assembleRelease/assembleMock`、`:app:lintDebug`、`:mock-target:assembleDebug`、`:mock-target:lintDebug` 均成功。**仍未做**：两台真机的 Mock 联调、0.1.1 在真机上的启动/UI 走查。注意：0.1.0-experimental 已于 2026-12-23 有一例真机成功记录（见 [docs/REAL-DEVICE-TEST-2026-12-23.md](docs/REAL-DEVICE-TEST-2026-12-23.md)），那不是 0.1.1 的记录。
+- **验证**：`ProtocolSelfTest` 122/122，`MockLoopbackTest` 77/77；`:app:assembleDebug/assembleRelease/assembleMock`、`:app:lintDebug`、`:mock-target:assembleDebug`、`:mock-target:lintDebug` 均成功。**0.1.1 真机记录**：2026-12-26 用户实测 Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1，正常流程成功、EACSSuccess、擦除完成且版本保留（[REAL-DEVICE-TEST-2026-12-26.md](docs/REAL-DEVICE-TEST-2026-12-26.md)）。**仍未做**：两台真机的 Mock 联调；F-1 跨进程异常路径（强杀→重开→锁定→解锁）与 F-6 重启日志恢复未单独真机走查。
 
 ---
 
-最后更新：2026-12-24（0.1.0 实机成功记录并设为 Latest 正式 Release；0.1.1：F-1/F-6 持久化、F-8 断言、Mock 双机测试整合、预发布；公开仓库，MIT 许可，欢迎 fork / 提 PR）。版本与上游状态可能变化；涉及设备操作前请以你眼前的屏幕和最新文档为准。
+最后更新：2026-12-26（0.1.0 与 0.1.1 各有一例实机成功、擦除完成且版本保留；0.1.1 仍为预发布；公开仓库，MIT 许可，欢迎 fork / 提 PR）。版本与上游状态可能变化；涉及设备操作前请以你眼前的屏幕和最新文档为准。
