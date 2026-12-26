@@ -51,7 +51,7 @@
 | | 0.1.0 记录（2026-12-23） | 0.1.1 记录（2026-12-26） |
 | --- | --- | --- |
 | 客户端 APK | `NearbyErase-0.1.0-experimental.apk` | `NearbyErase-0.1.1-experimental.apk` |
-| Android 端 | Android 15（型号未记录） | Android 12 · Sharp AQUOS sense4 lite（SH-RM15） |
+| Android 端 | Android 15 · Redmi Note 12 Turbo（23049RAD8C，OS 3.0.5.0VMRCNXM） | Android 12 · Sharp AQUOS sense4 lite（SH-RM15） |
 | Apple 目标 | iPhone 16 Pro / iOS 27.3 | iPhone 15 Pro / iOS 26.0.1 |
 | 结果 | EACSSuccess；用户确认擦除完成、版本保留 | EACSSuccess；用户确认擦除完成、版本保留 |
 | 证据 | [REAL-DEVICE-TEST-2026-12-23.md](REAL-DEVICE-TEST-2026-12-23.md) | 本文件 |

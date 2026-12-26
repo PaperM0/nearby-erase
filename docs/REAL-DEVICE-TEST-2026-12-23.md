@@ -4,7 +4,7 @@
 
 ## 结论
 
-用户用 **`NearbyErase-0.1.0-experimental.apk`**（GitHub Release 资产，84,970 字节，SHA-256 `da991dac604d0154b881b3964ec0ea65a6a8a495668f1c48f516d0b9ecc94284`）在 **Android 15 手机**上，对 **iPhone 16 Pro / iOS 27.3** 完成了一次完整流程：
+用户用 **`NearbyErase-0.1.0-experimental.apk`**（GitHub Release 资产，84,970 字节，SHA-256 `da991dac604d0154b881b3964ec0ea65a6a8a495668f1c48f516d0b9ecc94284`）在 **Android 15 · Redmi Note 12 Turbo（23049RAD8C，OS 3.0.5.0VMRCNXM）** 上，对 **iPhone 16 Pro / iOS 27.3** 完成了一次完整流程：
 
 1. 扫描到 Apple `0x004C` / `0x0F` / `0x25` 候选；
 2. 通过 BLE L2CAP CoC（PSM `0x82`）连接；
@@ -14,7 +14,7 @@
 6. 设备回报 `NeRDStateEACSSuccess`；
 7. **用户确认：设备擦除完成，系统版本保留在 iOS 27.3。**
 
-前 6 项有用户提供的 App 截图与运行日志；第 7 项为用户文字确认。**这是本工程第一条完整实机成功记录**；测试设备为 Android 15 手机（具体型号未记录）+ iPhone 16 Pro（iOS 27.3）。
+前 6 项有用户提供的 App 截图与运行日志；第 7 项为用户文字确认。**这是本工程第一条完整实机成功记录**；测试设备为 Android 15 · Redmi Note 12 Turbo（23049RAD8C，OS 3.0.5.0VMRCNXM） + iPhone 16 Pro（iOS 27.3）。
 
 ## 脱敏后的时间线
 
@@ -55,7 +55,7 @@ NeRDSupportsSlowRoll     = true
 ## 证据边界
 
 - **成功的是 `0.1.0-experimental` APK**（本次 Release 资产）。本地 `0.1.1-experimental`（增加跨进程尝试记录、日志快照、Mock 测试等）**没有做这次真机验证**，不能把本记录算到 0.1.1 头上。
-- 仅此一台目标（iPhone 16 Pro / iOS 27.3）+ 一台 Android 15 手机、一次观测；**其它 iPhone/iPad 型号、iOS/iPadOS 版本、Android 厂商/系统组合仍不保证**。
+- 仅此一台目标（iPhone 16 Pro / iOS 27.3）+ 一台 Android 15 · Redmi Note 12 Turbo（23049RAD8C，OS 3.0.5.0VMRCNXM）、一次观测；**其它 iPhone/iPad 型号、iOS/iPadOS 版本、Android 厂商/系统组合仍不保证**。
 - 用户确认已实际擦除且版本保留；但**激活锁/最终进入桌面的结果、重复尝试的后果、不同恢复入口**等仍未验证。
 - 原始截图含 BLE 地址；本记录刻意省略地址、验证码及任何账号/设备唯一标识，不提交原始未脱敏截图。
 - 0.1.1 文档中其它“尚无本工程真机记录”的段落形成于这次测试之前；以本记录和 README 的“当前验证边界”为准。

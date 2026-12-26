@@ -13,7 +13,7 @@
 > 本文里“上游”指本项目参考的三个公开仓库：`dreampiggy/nearby-recovery-eacs`、`rhcp011235/erase-tool`、`MchinaMd57764/version-safe-erase`；“本工程”指这个 Android 项目。上游实机结果和本工程验证是两回事，下面分开写。
 
 > **实机记录：**
-> - 2026-12-23：`0.1.0-experimental`，Android 15 → **iPhone 16 Pro / iOS 27.3**；扫描 → L2CAP → Pair-Setup → BasicConfig → EACS，收到 `NeRDStateEACSSuccess`，用户确认擦除完成且版本保留。
+> - 2026-12-23：`0.1.0-experimental`，Android 15 · Redmi Note 12 Turbo（23049RAD8C，OS 3.0.5.0VMRCNXM） → **iPhone 16 Pro / iOS 27.3**；扫描 → L2CAP → Pair-Setup → BasicConfig → EACS，收到 `NeRDStateEACSSuccess`，用户确认擦除完成且版本保留。
 > - 2026-12-26：`0.1.1-experimental`，**Android 12 · Sharp AQUOS sense4 lite（SH-RM15）→ iPhone 15 Pro / iOS 26.0.1**；同样收到 `NeRDStateEACSSuccess`，用户确认擦除完成且版本保留。
 >
 > 共 2 例；两例都只适用于已进入“附近恢复”界面的自有设备，**不能用来绕过密码锁或激活锁**。其它组合仍不保证，0.1.1 的 F-1 跨进程异常路径尚未单独真机走查。详见 [2026-12-23 记录](docs/REAL-DEVICE-TEST-2026-12-23.md) 与 [2026-12-26 记录](docs/REAL-DEVICE-TEST-2026-12-26.md)。
@@ -22,10 +22,10 @@
 | --- | --- |
 | 最低系统 | Android 10（API 29），需要真机 BLE |
 | 协议实现 | 独立 Java 实现，不调用 SetupKit、不联网 |
-| 本工程真机验证 | **2 例成功（用户自测）**：① `0.1.0`：Android 15 → iPhone 16 Pro / iOS 27.3；② `0.1.1`：Android 12 · Sharp AQUOS sense4 lite（SH-RM15）→ iPhone 15 Pro / iOS 26.0.1。两例均走通扫描/L2CAP/Pair-Setup/BasicConfig/EACS，收到 `NeRDStateEACSSuccess`，并确认擦除完成、版本保留；其它组合不保证 |
+| 本工程真机验证 | **2 例成功（用户自测）**：① `0.1.0`：Android 15 · Redmi Note 12 Turbo（23049RAD8C，OS 3.0.5.0VMRCNXM） → iPhone 16 Pro / iOS 27.3；② `0.1.1`：Android 12 · Sharp AQUOS sense4 lite（SH-RM15）→ iPhone 15 Pro / iOS 26.0.1。两例均走通扫描/L2CAP/Pair-Setup/BasicConfig/EACS，收到 `NeRDStateEACSSuccess`，并确认擦除完成、版本保留；其它组合不保证 |
 | 离线自测 | **122 / 122 通过**（协议向量、模拟对端全流程、错误/无回报/门禁、二次发送拒绝、F-8 边界、AttemptRecord 策略、加密阶段控制帧噪声；超时逻辑仅代码核对） |
 | Mock 双机测试 | 提供 `mock` 客户端变体与 `mock-target` 安卓对端（离线回环 77 / 77 通过）；**尚未做两台真机的 BLE 广播/L2CAP 联调** |
-| 真正发送 EACS | **本工程真机 2 例成功**：0.1.0（Android 15 → iPhone 16 Pro / iOS 27.3）与 0.1.1（Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1）均收到 `NeRDStateEACSSuccess`，确认擦除完成、版本分别保留在 27.3 / 26.0.1 |
+| 真正发送 EACS | **本工程真机 2 例成功**：0.1.0（Android 15 · Redmi Note 12 Turbo（23049RAD8C，OS 3.0.5.0VMRCNXM） → iPhone 16 Pro / iOS 27.3）与 0.1.1（Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1）均收到 `NeRDStateEACSSuccess`，确认擦除完成、版本分别保留在 27.3 / 26.0.1 |
 
 ## 重要警告
 
@@ -33,7 +33,7 @@
 - **会清空目标设备的全部数据，无法恢复。** 只在你拥有或有权管理的设备上使用。
 - **只适用于已进入“附近恢复 / 两台设备靠近”界面的设备。** 普通 DFU / 恢复模式（线缆 + 电脑图标）不是这个界面；工具不能帮你把设备弄进这个界面。
 - **不保证保留系统版本。** 本工程已有 2 例成功保留（iOS 27.3 / 26.0.1），上游也有个别案例；但那是特定设备 + 系统 + 路径的观察结果，不是承诺。
-- **已有 2 例实机成功，但仍只是两例。** 2026-12-23 的 0.1.0（Android 15 → iPhone 16 Pro / iOS 27.3）与 2026-12-26 的 0.1.1（Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1）均擦除完成且版本保留。其它 Android / iPhone / iPad / 系统组合仍未经测试；0.1.1 的 F-1 跨进程异常路径也未单独真机走查。别把这两例外推成“所有设备都能成功”。
+- **已有 2 例实机成功，但仍只是两例。** 2026-12-23 的 0.1.0（Android 15 · Redmi Note 12 Turbo（23049RAD8C，OS 3.0.5.0VMRCNXM） → iPhone 16 Pro / iOS 27.3）与 2026-12-26 的 0.1.1（Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1）均擦除完成且版本保留。其它 Android / iPhone / iPad / 系统组合仍未经测试；0.1.1 的 F-1 跨进程异常路径也未单独真机走查。别把这两例外推成“所有设备都能成功”。
 - **不要连续重试。** 失败、超时或断线后，设备可能已经收到命令，也可能进入冷却。重复尝试只会让情况更糟。
 - **不要拿别人的设备试。** 需要目标屏幕上的六位码，但这只能证明你能看到屏幕，不代表你有权处置这台设备。
 
@@ -57,14 +57,14 @@
 | 事项 | 状态 | 依据 |
 | --- | --- | --- |
 | `0x004C` + `0x0F/0x25` 广播发现 | **本工程真机 2 例成功**（0.1.0 与 0.1.1 各一） | [2026-12-23](docs/REAL-DEVICE-TEST-2026-12-23.md)、[2026-12-26](docs/REAL-DEVICE-TEST-2026-12-26.md) |
-| BLE L2CAP CoC（PSM `0x82`）连接 | **本工程真机 2 例成功**（0.1.0：Android 15 → iPhone 16 Pro / 27.3；0.1.1：Android 12 Sharp SH-RM15 → iPhone 15 Pro / 26.0.1）；上游 Android 参考的旧说法矛盾见下 | 同上 |
+| BLE L2CAP CoC（PSM `0x82`）连接 | **本工程真机 2 例成功**（0.1.0：Android 15 · Redmi Note 12 Turbo（23049RAD8C，OS 3.0.5.0VMRCNXM） → iPhone 16 Pro / 27.3；0.1.1：Android 12 Sharp SH-RM15 → iPhone 15 Pro / 26.0.1）；上游 Android 参考的旧说法矛盾见下 | 同上 |
 | Pair-Setup M1–M4、六位码、加密会话 | **本工程真机 2 例成功**（0.1.0 与 0.1.1 各一）：六位码、加密会话与 BasicConfig 均走通 | 同上 |
 | BasicConfig 读取 | **本工程真机 2 例成功**：门禁五项通过；0.1.0 额外观察到 `NeRDRecoveryDisabled=false`、`NeRDSupportsSlowRoll=true` | 同上 |
 | 发送 `NeRDCommandEACS` | **本工程真机 2 例成功**（0.1.0 与 0.1.1 各一）：均收到 `NeRDStateEACSSuccess` | 同上 |
 | 抹除完成、系统版本保留、激活 | 本工程 2 例：用户确认擦除完成、版本分别保留在 iOS 27.3 与 26.0.1；激活锁/最终激活结果未记录；其它组合不保证 | 同上 |
 | 本工程离线自测 | **122 / 122 通过**（JDK 17；0.1.0 的 87 项 + 0.1.1 新增 35 项） | `tools/ProtocolSelfTest.java` |
 | Mock 回环测试 | **77 / 77 通过**（客户端 `NearbySession` ↔ 同源 `MockPeerSession`，非独立对端） | `mock-target/tools/MockLoopbackTest.java` |
-| 本工程真机 | **2 例成功**：0.1.0（Android 15 → iPhone 16 Pro / iOS 27.3）与 0.1.1（Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1）；0.1.1 的 F-1 跨进程异常路径未单独走查。成功仅指在已进入附近恢复界面的设备上执行擦除，**不代表可以绕过密码锁或激活锁** | 2026-12-23、2026-12-26 用户自测；两份 REAL-DEVICE-TEST 记录 |
+| 本工程真机 | **2 例成功**：0.1.0（Android 15 · Redmi Note 12 Turbo（23049RAD8C，OS 3.0.5.0VMRCNXM） → iPhone 16 Pro / iOS 27.3）与 0.1.1（Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1）；0.1.1 的 F-1 跨进程异常路径未单独走查。成功仅指在已进入附近恢复界面的设备上执行擦除，**不代表可以绕过密码锁或激活锁** | 2026-12-23、2026-12-26 用户自测；两份 REAL-DEVICE-TEST 记录 |
 | 独立静态复核（14:05 快照 + §9 修复后复核 + §9.6 追加复核） | 协议逐项与参考一致；无阻断/高危问题。F-2/F-3/F-4/F-5/F-7/F-9 已修复；F-8 部分修复（4 项）；F-10 部分修复；F-1/F-6 未解决；N-1～N-6 已在 §9 后进一步处理并经 §9.6 追加复核确认；N-4 的 token 校验已在 §9.6 后补上（lead 自检）。**0.1.1 自行处理了 F-1/F-6 并补齐 F-8 断言，未再经过 reviewer 复核** | [docs/independent-review.md](docs/independent-review.md)（静态审查 + 离线测试，非实机验收） |
 | Android 各厂商 BLE / L2CAP CoC / 权限差异 | 未验证 | 仅按 API 29+ 编写并离线测试 |
 
@@ -166,7 +166,7 @@ Get-Content dist\SHA256SUMS.txt
 - 所有 APK 都使用**本机 debug 证书**签名（release 版也复用了 debug 签名），仅供个人 sideload；不要把它们当正式发布包公开分发。要正式分发，请换成你自己的 keystore，并相应修改 `app/build.gradle.kts` 里 release 的签名配置。正式版（debug / release）与 mock 版使用同一个 debug 证书，但**包名不同**，可以装在同一台手机上。
 - 构建产物在 `app/build/`、`mock-target/build/` 下，已被 `.gitignore` 忽略；`dist/` 中同时保留 0.1.0 与 0.1.1 的交付文件：上一版 `NearbyErase-0.1.0-experimental.apk`、`NearbyErase-0.1.0-experimental-debug.apk`、`nearby-erase-android-0.1.0-experimental-src.zip` 原样保留（与 GitHub Release 资产一致，SHA-256 未变），新增 0.1.1 的四个 APK 与源码包。`SHA256SUMS.txt` 列出全部 8 个文件。
 - 装之前确认 APK 来源是你自己构建的产物；不要用来路不明的二次打包版本碰自己的设备。
-- **真机状态**：`0.1.0-experimental` 有 1 例成功（Android 15 → iPhone 16 Pro / iOS 27.3）；`0.1.1-experimental` 也有 1 例成功（Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1）。两例均由用户自测并确认擦除完成、版本保留。详见 [2026-12-23](docs/REAL-DEVICE-TEST-2026-12-23.md) 与 [2026-12-26](docs/REAL-DEVICE-TEST-2026-12-26.md) 记录。
+- **真机状态**：`0.1.0-experimental` 有 1 例成功（Android 15 · Redmi Note 12 Turbo（23049RAD8C，OS 3.0.5.0VMRCNXM） → iPhone 16 Pro / iOS 27.3）；`0.1.1-experimental` 也有 1 例成功（Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1）。两例均由用户自测并确认擦除完成、版本保留。详见 [2026-12-23](docs/REAL-DEVICE-TEST-2026-12-23.md) 与 [2026-12-26](docs/REAL-DEVICE-TEST-2026-12-26.md) 记录。
 
 ## 无 Apple 设备：双机 Mock 测试（0.1.1 新增）
 

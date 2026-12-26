@@ -7,7 +7,7 @@
 - 哪些只由本工程离线测试覆盖；
 - 哪些未知、需要真机或抓包确认。
 
-**本工程真机状态（2026-12-26 更新）：`0.1.0-experimental` 与 `0.1.1-experimental` 各 1 例完整成功。** 2026-12-23：0.1.0，Android 15 → **iPhone 16 Pro / iOS 27.3**；2026-12-26：0.1.1，**Android 12 · Sharp AQUOS sense4 lite（SH-RM15）→ iPhone 15 Pro / iOS 26.0.1**。两例均完成 扫描 → L2CAP → Pair-Setup → BasicConfig → EACS，收到 `NeRDStateEACSSuccess`，用户确认擦除完成且系统版本保留。详见 [REAL-DEVICE-TEST-2026-12-23.md](REAL-DEVICE-TEST-2026-12-23.md) 与 [REAL-DEVICE-TEST-2026-12-26.md](REAL-DEVICE-TEST-2026-12-26.md)。**⛔ 两例都只适用于已进入“附近恢复”界面的自有设备，不能用来绕过密码锁或激活锁；抹除后仍需原账户凭证激活。** 其它组合仍不保证；0.1.1 的 F-1 跨进程异常路径尚未单独真机走查。本文写于 2026-12-21，文中其它“本工程未真机验证/没有真机记录”的表述均指当时快照，不代表 2026-12-23/26 之后仍为空；以 README“当前验证边界”和本段为准。下文的“已验证”如果没写“本工程”，都指上游或离线测试。**0.1.1-experimental 的变更见 §14。**
+**本工程真机状态（2026-12-26 更新）：`0.1.0-experimental` 与 `0.1.1-experimental` 各 1 例完整成功。** 2026-12-23：0.1.0，Android 15 · Redmi Note 12 Turbo（23049RAD8C，OS 3.0.5.0VMRCNXM） → **iPhone 16 Pro / iOS 27.3**；2026-12-26：0.1.1，**Android 12 · Sharp AQUOS sense4 lite（SH-RM15）→ iPhone 15 Pro / iOS 26.0.1**。两例均完成 扫描 → L2CAP → Pair-Setup → BasicConfig → EACS，收到 `NeRDStateEACSSuccess`，用户确认擦除完成且系统版本保留。详见 [REAL-DEVICE-TEST-2026-12-23.md](REAL-DEVICE-TEST-2026-12-23.md) 与 [REAL-DEVICE-TEST-2026-12-26.md](REAL-DEVICE-TEST-2026-12-26.md)。**⛔ 两例都只适用于已进入“附近恢复”界面的自有设备，不能用来绕过密码锁或激活锁；抹除后仍需原账户凭证激活。** 其它组合仍不保证；0.1.1 的 F-1 跨进程异常路径尚未单独真机走查。本文写于 2026-12-21，文中其它“本工程未真机验证/没有真机记录”的表述均指当时快照，不代表 2026-12-23/26 之后仍为空；以 README“当前验证边界”和本段为准。下文的“已验证”如果没写“本工程”，都指上游或离线测试。**0.1.1-experimental 的变更见 §14。**
 
 ## 1. 证据标签与来源
 
