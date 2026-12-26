@@ -8,7 +8,7 @@
 >
 > 本工具**不是解锁工具**：它不解屏幕锁、不破解/清除/绕过密码、不绕过 Apple ID 或激活锁，也不会帮你进入“附近恢复”界面。它只适用于**已经进入“附近恢复 / 两台设备靠近”界面、你能看到目标屏幕上六位验证码的自有设备**。抹除完成后，设备仍可能停在“锁定至所有者”，需要原绑定账户/所有者凭证才能激活。不要拿别人的设备试。
 
-**欢迎 fork、开 issue、提 PR！** 尤其是真实设备测试报告（脱敏的）、协议证据、安全审查和兼容性反馈；详见 [CONTRIBUTING.md](CONTRIBUTING.md)。本工程自己的代码与文档采用 **MIT License**（见 [LICENSE](LICENSE)）。
+**欢迎 fork、开 issue、提 PR！** 尤其是真实设备测试报告（脱敏的）、协议证据、安全审查和兼容性反馈；详见 [CONTRIBUTING.md](CONTRIBUTING.md)。本工程自己的代码与文档采用 **MIT License**（见 [LICENSE](LICENSE)）。**特别感谢为本项目提供测试设备的各路同行！！！**（见 [致谢与许可](#致谢与许可)）
 
 > 本文里“上游”指本项目参考的三个公开仓库：`dreampiggy/nearby-recovery-eacs`、`rhcp011235/erase-tool`、`MchinaMd57764/version-safe-erase`；“本工程”指这个 Android 项目。上游实机结果和本工程验证是两回事，下面分开写。
 
@@ -421,6 +421,15 @@ LICENSE                        MIT License（本工程代码与文档）
 - [MchinaMd57764/version-safe-erase](https://github.com/MchinaMd57764/version-safe-erase)：跨平台可行性笔记、iOS/macOS 客户端实践与风险说明。
 - 独立复核：[docs/independent-review.md](docs/independent-review.md)（对本工程协议实现、安全门禁与运行时边界的只读静态复核与离线验证）。
 
+### 特别感谢：提供测试设备的各路同行
+
+**感谢为本项目提供测试设备的各路同行！！！** 没有真机实测，这东西就是纸上谈兵。本次实机验证用到的设备：
+
+- Android 15 · Redmi Note 12 Turbo（23049RAD8C，OS 3.0.5.0VMRCNXM）+ iPhone 16 Pro（iOS 27.3）
+- Android 12 · Sharp AQUOS sense4 lite（SH-RM15）+ iPhone 15 Pro（iOS 26.0.1）
+
+谢谢你们愿意把设备拿出来折腾，跑通扫描、L2CAP、配对、BasicConfig 与 EACS；也谢谢所有只读验证、认真记录、把成功和失败都讲清楚的人。愿意公开署名/GitHub 昵称的同行随时说，我们会补上；想保持匿名的就继续匿名。
+
 ### 独立实现声明
 
 本工程是独立实现，**没有包含或复制**上述仓库的源代码或二进制文件。协议细节来自公开文档、公开实现和反编译观察；具体实现、边界处理和安全策略以本仓库代码和离线测试为准。上游的实机结果属于上游，不属于本工程。
@@ -430,7 +439,7 @@ LICENSE                        MIT License（本工程代码与文档）
 - **本工程自己的源代码、文档、离线测试与构建脚本以 MIT License 发布**，见 [LICENSE](LICENSE)。欢迎 fork、修改、提 PR；提交 PR 即表示你同意你的贡献按 MIT 许可发布。
 - 上游参考仓库的许可状态各自独立：截至本文写作时，`dreampiggy/nearby-recovery-eacs` 与 `rhcp011235/erase-tool` 仓库中未见 LICENSE 文件，`MchinaMd57764/version-safe-erase` 带有 GPL-3.0 LICENSE。这些状态可能变化，引用/再使用上游内容前请以各仓库当时的状态为准，必要时联系作者确认。
 - 本仓库不包含上述上游仓库的源代码或二进制文件；本工程的 MIT 许可不改变、也不覆盖上游的代码/文档/二进制。
-- **安全与合规提醒**：本项目是研究工具，会清空设备数据；仅用于你拥有或有权管理的设备，不绕过激活锁，也不保证保留系统版本。使用者自行承担风险与合规责任。
+- **安全与合规提醒**：本项目是研究工具，会清空设备数据；仅用于你拥有或有权管理的设备，**不能绕过密码锁或激活锁**，也不保证保留系统版本。使用者自行承担风险与合规责任。
 - 不要公开分发使用 debug 签名的构建产物作为正式版本；正式分发请换自己的 keystore 并按自己的发布流程签名。
 - Apple、iPhone、iPad、macOS、SetupKit 等是 Apple Inc. 的商标或产品名；本工程与 Apple 无关，不是官方工具，也未获 Apple 认可。
 

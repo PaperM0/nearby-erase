@@ -5,4 +5,4 @@ e39e13fde7d39d28eeddb72c7e470c3c031d9c896b5019ace4673deb6ca6614f  NearbyErase-0.
 6ed4d6dc733428533f17b3fbe3da3a0acc03d0e6c2a66ecab020b0609d7aaa7c  NearbyErase-0.1.1-experimental-debug.apk
 22da3ef0f1e029cfaa08ba1cab4ca682ccbb8e4ac08aee6c8a43efeaff64ecdd  NearbyErase-0.1.1-experimental-mock.apk
 2b0ccbecf8aef87c0c3bd3c8682829ed964d38c69904147169816adbb4864792  NearbyMockTarget-0.1.0-mock.apk
-a5469f7f52177524a7164f165e6fe2f3d5ef01c34477186db37157a7c52b0ae4  nearby-erase-android-0.1.1-experimental-src.zip
+05875c211ceb7a95ff5ba37ac35b0ec6cee2bff1809225e2aac024a153d43e43  nearby-erase-android-0.1.1-experimental-src.zip
