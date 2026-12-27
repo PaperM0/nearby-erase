@@ -834,7 +834,8 @@ public final class MainActivity extends Activity {
                 + "请确认：\n"
                 + "• 设备归你所有，或你有权管理它；\n"
                 + "• 你接受设备可能无法保留当前系统版本；\n"
-                + "• 上游在其他平台验证过配对与读配置，但本 Android 应用尚未实机验证，真正发送抹除命令也没有公开的 Android 实机成功记录。");
+                + "• 不能用于绕过密码锁或激活锁；不支持、不参与任何收费解锁或物主锁绕过服务；\n"
+                + "• 实机已有 2 例成功（0.1.0 / 0.1.1）；其它设备/系统组合仍不保证。");
         warning.setTextColor(0xFFF2D39A);
         warning.setTextSize(12.5f);
         warning.setLineSpacing(dp(3), 1f);

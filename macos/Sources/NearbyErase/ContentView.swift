@@ -448,7 +448,7 @@ struct EraseConfirmView: View {
             Text("确认抹除这台设备？")
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(Theme.textMain)
-            Text("此操作会清空目标设备的全部数据，且无法恢复。\n\n请确认：\n• 设备归你所有，或你有权管理它；\n• 你接受设备可能无法保留当前系统版本；\n• 上游在其他平台验证过配对与读配置，但本 macOS 客户端尚未实机验证，真正发送抹除命令也没有公开的 macOS 独立实现实机成功记录。")
+            Text("此操作会清空目标设备的全部数据，且无法恢复。\n\n请确认：\n• 设备归你所有，或你有权管理它；\n• 你接受设备可能无法保留当前系统版本；\n• 不能用于绕过密码锁或激活锁；不支持、不参与任何收费解锁或物主锁绕过服务；\n• 本 macOS 客户端尚未实机验证，真正发送抹除命令没有公开的 macOS 独立实现实机成功记录。")
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.warningText)
                 .fixedSize(horizontal: false, vertical: true)
