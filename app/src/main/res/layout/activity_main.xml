@@ -80,7 +80,7 @@
                 android:focusable="true"
                 android:lineSpacingExtra="2dp"
                 android:padding="11dp"
-                android:text="MOCK 测试版 · 目标 PSM 0x0082 (130) · 点此修改"
+                android:text="MOCK 测试版 · 目标 PSM 0x0081 (129) · 点此修改"
                 android:textColor="@color/accent"
                 android:textSize="12sp"
                 android:textStyle="bold"
@@ -414,6 +414,21 @@
                 android:text="协议参考：dreampiggy/nearby-recovery-eacs、rhcp011235/erase-tool。本应用为独立实现，仅限自有设备研究；请勿用于他人设备。"
                 android:textColor="@color/text_faint"
                 android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/thanksButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_button_secondary"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:padding="11dp"
+                android:text="致谢 · 感谢提供测试设备的各路同行 →"
+                android:textColor="@color/accent"
+                android:textSize="12sp"
+                android:textStyle="bold" />
         </LinearLayout>
     </ScrollView>
 

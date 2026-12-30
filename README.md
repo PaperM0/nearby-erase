@@ -1,10 +1,10 @@
-# 附近恢复抹除（Nearby Erase）· Android 实验版 + macOS 原生版
+# 附近恢复抹除（Nearby Erase）· Android 1.0.0 + macOS 原生版（实验）
 
 用一台 Android 10+ 手机当“附近设备”，对停在“附近恢复 / 两台设备靠近”界面的**自有** iPhone / iPad 复现 Nearby Recovery EACS 研究路径：扫描广播、BLE L2CAP 直连、Pair-Setup、读取并校验 BasicConfig，最后在你明确确认后发送**唯一一次** `NeRDCommandEACS`。
 
-另提供 **macOS 原生客户端**（Swift + SwiftUI + CoreBluetooth，见 [macos/README.md](macos/README.md)）：用 Mac 充当同一角色，不依赖 SetupKit，协议、两阶段确认、单次发送限制与跨进程尝试记录锁定与 Android 0.1.1 对齐。离线自测 161/161、App 状态机自检 22/22（Mock 24/24）通过；**CoreBluetooth 传输与真实设备路径尚未实机验证**，当前部署目标 macOS 13.0（Big Sur 不能直接运行，详见 [macos/README.md](macos/README.md)）。
+另提供 **macOS 原生客户端**（Swift + SwiftUI + CoreBluetooth，见 [macos/README.md](macos/README.md)）：用 Mac 充当同一角色，不依赖 SetupKit，协议、两阶段确认、单次发送限制与跨进程尝试记录锁定与 Android 0.1.1 协议对齐；macOS 版本仍为 `0.1.1-experimental`。离线自测 161/161、App 状态机自检 22/22（Mock 24/24）通过；**CoreBluetooth 传输与真实设备路径尚未实机验证**，当前部署目标 macOS 13.0（Big Sur 不能直接运行，详见 [macos/README.md](macos/README.md)）。
 
-当前版本 `0.1.1-experimental`（`versionCode 2`），包名 `com.papermo.nearbyerase`；另有无 Apple 设备用的 Mock 变体 `com.papermo.nearbyerase.mock` 与配套 `mock-target` 模块（见“无 Apple 设备：双机 Mock 测试”）。GitHub 仓库：<https://github.com/PaperM0/nearby-erase>；`v0.1.0-experimental` 与 `v0.1.1-experimental` 都是正式 Release；`v0.1.1-experimental` 是 **Latest**（**已有 1 例实机成功：Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1**）。
+当前 Android 版本 **`1.0.0`**（`versionCode 3`），包名 `com.papermo.nearbyerase`；另有无 Apple 设备用的 Mock 变体 `com.papermo.nearbyerase.mock` 与配套 `mock-target` 模块（见“无 Apple 设备：双机 Mock 测试”）。GitHub 仓库：<https://github.com/PaperM0/nearby-erase>；`v1.0.0` 是 **Latest 正式 Release**，`v0.1.0-experimental` 与 `v0.1.1-experimental` 保留为历史正式 Release。
 
 > ## ⛔ 不能用来绕过密码锁，也不能用来绕过激活锁
 >
@@ -23,6 +23,8 @@
 > - 2026-12-26：`0.1.1-experimental`，**Android 12 · Sharp AQUOS sense4 lite（SH-RM15）→ iPhone 15 Pro / iOS 26.0.1**；同样收到 `NeRDStateEACSSuccess`，用户确认擦除完成且版本保留。
 >
 > 共 2 例；两例都只适用于已进入“附近恢复”界面的自有设备，**不能用来绕过密码锁或激活锁**。其它组合仍不保证，0.1.1 的 F-1 跨进程异常路径尚未单独真机走查。详见 [2026-12-23 记录](docs/REAL-DEVICE-TEST-2026-12-23.md) 与 [2026-12-26 记录](docs/REAL-DEVICE-TEST-2026-12-26.md)。
+
+> 1.0.0 是 0.1.1 之后合入修复与界面收尾的正式版，**没有单独的真机重测记录**；上述实机成功属于 0.1.0 / 0.1.1 安装包。
 
 | 速览 | 状态 |
 | --- | --- |
@@ -139,42 +141,42 @@ F-8 的四处修复（跳过 `PS_CONFIG(8)`、整数版本、重复键首值、s
 
 ### 安装 APK
 
-`v0.1.0-experimental` 与 `v0.1.1-experimental` 都是正式 Release；`v0.1.1-experimental` 是 **Latest**（已有 1 例实机成功）；下面的文件都在项目根目录 `nearby-erase-android/dist/` 下（本机构建、debug 证书签名）：
+`v1.0.0` 是 **Latest 正式 Release**；`v0.1.0-experimental`、`v0.1.1-experimental` 保留为历史正式 Release。下面的文件都在项目根目录 `nearby-erase-android/dist/` 下（本机构建、debug 证书签名）：
 
 | 文件 | 说明 |
 | --- | --- |
-| `NearbyErase-0.1.1-experimental.apk` | **主交付 APK**：release 变体、R8 压缩；正式 PSM `0x82`；使用本机 debug 证书签名；97,762 字节，构建于 2026-12-23 00:36 |
-| `NearbyErase-0.1.1-experimental-debug.apk` | debug 变体，便于排查；同样只适合自用；215,037 字节，构建于 2026-12-23 00:36 |
-| `NearbyErase-0.1.1-experimental-mock.apk` | Mock 测试变体（包名 `com.papermo.nearbyerase.mock`）：只用于连另一台安卓上的 Mock Target，可改目标 PSM；216,157 字节，构建于 2026-12-23 00:36 |
+| `NearbyErase-1.0.0.apk` | **主交付 APK**：release 变体、R8 压缩；正式 PSM `0x82`；使用本机 debug 证书签名；99,670 字节，构建于 2026-12-30 18:53 |
+| `NearbyErase-1.0.0-debug.apk` | debug 变体，便于排查；同样只适合自用；149,936 字节，构建于 2026-12-30 18:53 |
+| `NearbyErase-1.0.0-mock.apk` | Mock 测试变体（包名 `com.papermo.nearbyerase.mock`）：只用于连另一台安卓上的 Mock Target，可改目标 PSM（默认 `0x0081`）；150,788 字节，构建于 2026-12-30 18:53 |
 | `NearbyMockTarget-0.1.0-mock.apk` | 双机 Mock 测试的“假目标”对端（来自 `:mock-target` 模块，包名 `com.papermo.nearbyerase.mocktarget`）；155,656 字节，构建于 2026-12-21 18:55 |
-| `nearby-erase-android-0.1.1-experimental-src.zip` | 源码归档（含 `mock-target/`，不含构建产物与 `dist/`） |
+| `nearby-erase-android-1.0.0-src.zip` | 源码归档（含 `mock-target/`、macOS 源与文档，不含构建产物与 `dist/`） |
 | `SHA256SUMS.txt` | 上述 APK 与源码包的 SHA-256（大小与哈希以 `dist/` 实际文件与本文件为准） |
 
 也可以从源码重新构建（`app/build/outputs/apk/debug/app-debug.apk` / `app/build/outputs/apk/release/app-release.apk` / `app/build/outputs/apk/mock/app-mock.apk` / `mock-target/build/outputs/apk/debug/mock-target-debug.apk`）。项目根目录下：
 
 ```powershell
 # release 主交付版
-adb install -r dist\NearbyErase-0.1.1-experimental.apk
+adb install -r dist\NearbyErase-1.0.0.apk
 # 或 debug 版
-adb install -r dist\NearbyErase-0.1.1-experimental-debug.apk
+adb install -r dist\NearbyErase-1.0.0-debug.apk
 # 双机 Mock 测试（手机 A 假目标 + 手机 B 客户端）
 adb install -r dist\NearbyMockTarget-0.1.0-mock.apk
-adb install -r dist\NearbyErase-0.1.1-experimental-mock.apk
+adb install -r dist\NearbyErase-1.0.0-mock.apk
 ```
 
 也可以把 APK 拷到手机上，允许“安装未知来源应用”后手动安装。装之前可核对：
 
 ```powershell
-Get-FileHash dist\NearbyErase-0.1.1-experimental.apk -Algorithm SHA256
+Get-FileHash dist\NearbyErase-1.0.0.apk -Algorithm SHA256
 Get-Content dist\SHA256SUMS.txt
 ```
 
 说明：
 
 - 所有 APK 都使用**本机 debug 证书**签名（release 版也复用了 debug 签名），仅供个人 sideload；不要把它们当正式发布包公开分发。要正式分发，请换成你自己的 keystore，并相应修改 `app/build.gradle.kts` 里 release 的签名配置。正式版（debug / release）与 mock 版使用同一个 debug 证书，但**包名不同**，可以装在同一台手机上。
-- 构建产物在 `app/build/`、`mock-target/build/` 下，已被 `.gitignore` 忽略；`dist/` 中同时保留 0.1.0 与 0.1.1 的交付文件：上一版 `NearbyErase-0.1.0-experimental.apk`、`NearbyErase-0.1.0-experimental-debug.apk`、`nearby-erase-android-0.1.0-experimental-src.zip` 原样保留（与 GitHub Release 资产一致，SHA-256 未变），新增 0.1.1 的四个 APK 与源码包。`SHA256SUMS.txt` 列出全部 8 个文件。
+- 构建产物在 `app/build/`、`mock-target/build/` 下，已被 `.gitignore` 忽略；`dist/` 中保留 0.1.0、0.1.1 与 1.0.0 的交付文件（旧版本原样保留）；`SHA256SUMS.txt` 列出全部 12 个文件。
 - 装之前确认 APK 来源是你自己构建的产物；不要用来路不明的二次打包版本碰自己的设备。
-- **真机状态**：`0.1.0-experimental` 有 1 例成功（Android 15 · Redmi Note 12 Turbo（23049RAD8C，OS 3.0.5.0VMRCNXM） → iPhone 16 Pro / iOS 27.3）；`0.1.1-experimental` 也有 1 例成功（Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1）。两例均由用户自测并确认擦除完成、版本保留。详见 [2026-12-23](docs/REAL-DEVICE-TEST-2026-12-23.md) 与 [2026-12-26](docs/REAL-DEVICE-TEST-2026-12-26.md) 记录。
+- **真机状态**：`0.1.0-experimental` 有 1 例成功（Android 15 · Redmi Note 12 Turbo（23049RAD8C，OS 3.0.5.0VMRCNXM） → iPhone 16 Pro / iOS 27.3）；`0.1.1-experimental` 也有 1 例成功（Android 12 Sharp SH-RM15 → iPhone 15 Pro / iOS 26.0.1）。两例均由用户自测并确认擦除完成、版本保留。**1.0.0 未单独真机重测**，它是 0.1.1 + PR #1 Android 修复 + App 内致谢。详见 [2026-12-23](docs/REAL-DEVICE-TEST-2026-12-23.md) 与 [2026-12-26](docs/REAL-DEVICE-TEST-2026-12-26.md) 记录。
 
 ## 无 Apple 设备：双机 Mock 测试（0.1.1 新增）
 
@@ -183,7 +185,7 @@ Get-Content dist\SHA256SUMS.txt
 | 手机 | 安装 | 说明 |
 | --- | --- | --- |
 | 手机 A（假目标） | `NearbyMockTarget-0.1.0-mock.apk` | 广播 Apple `0x004C` / `0x0F` / `0x25`；L2CAP 服务端（PSM 在屏幕显示，避开 128 保留段）；固定验证码 `123456`；可切换配置与 EACS 场景 |
-| 手机 B（客户端） | `NearbyErase-0.1.1-experimental-mock.apk` | 包名 `com.papermo.nearbyerase.mock`；顶部 MOCK 横幅可改目标 PSM（默认 `0x0081`）；门禁、确认框、一次性限制、跨进程尝试记录与正式版相同 |
+| 手机 B（客户端） | `NearbyErase-1.0.0-mock.apk` | 包名 `com.papermo.nearbyerase.mock`；顶部 MOCK 横幅可改目标 PSM（默认 `0x0081`）；门禁、确认框、一次性限制、跨进程尝试记录与正式版相同 |
 
 1. 手机 A 打开 Mock Target → 点 Start → 记下屏幕上的 PSM（例如 `0x0081 / 129`）→ 选场景（默认“正常：EACS 标记成功”）。场景在客户端连接建立时快照，切换后需断开重连才生效。
 2. 手机 B 打开 MOCK 客户端 → 点顶部 MOCK 横幅填写同一 PSM → 扫描 → 选候选 → 配对并检查 → 验证码输入 `123456`。正常应显示配置通过并保持会话。
@@ -316,7 +318,7 @@ open "build/NearbyErase.app"
 | JDK | 17 |
 | Gradle | 8.9（wrapper 配置） |
 | Android Gradle Plugin（AGP） | 8.7.3 |
-| 应用版本 | `0.1.1-experimental`（`versionCode 2`）；mock 变体 `versionNameSuffix = "-mock"` |
+| 应用版本 | `1.0.0`（`versionCode 3`）；mock 变体 `versionNameSuffix = "-mock"` |
 | Mock 模块 | `:mock-target`，`Nearby Mock Target 0.1.0-mock`（`versionCode 1`），包名 `com.papermo.nearbyerase.mocktarget` |
 
 通用构建（需要 JDK 17、Android SDK Platform 35 和 build-tools 35.0.0，并让 Gradle 找到 SDK）：
@@ -369,8 +371,8 @@ mock-target/build/outputs/apk/debug/mock-target-debug.apk   # 假目标对端
 
 - 默认产出的是 debug 签名 APK，只能个人 sideload。
 - `app/build.gradle.kts` 里 release 构建目前也复用了 debug 签名；正式分发前请换自己的 keystore，并修改 release 的 `signingConfig`。
-- 本次 `0.1.1-experimental` 已转为正式 Release 并设为 Latest（已有 1 例实机成功）；`v0.1.0-experimental` 也是正式 Release，有 1 例实机成功记录。`dist/` 里是 debug 证书签名的交付包（见“安装”），不是正式商店发布包；不要公开分发这些 debug 签名产物。**0.1.1 的 Release APK 是 PR #1 合入前的构建；PR #1 的 Android 修复（F-1 写盘失败 fail-closed、Mock 禁止 0x0082 等）已在 main，尚未包含在该 APK 中。**
-- APK 构建于 2026-12-23 00:36（含 0.1.1 的跨进程尝试记录/日志快照、F-8 自测与 Mock 构建整合）；release 97,762 字节、debug 215,037 字节、mock 216,157 字节；`mock-target` APK 构建于 2026-12-21 18:55、155,656 字节（该模块本轮未改动）。如果你要核对产物，请以 `dist/SHA256SUMS.txt` 和实际构建时间为准，或直接按本仓库源码重新构建。
+- 本次 `v1.0.0` 是 **Latest 正式 Release**；`v0.1.0-experimental`、`v0.1.1-experimental` 是历史正式 Release。1.0.0 包含 PR #1 合入后的 Android 修复（F-1 写盘失败 fail-closed、Mock 禁止 `0x0082`、Mock 默认 PSM `0x0081` 对齐）和 App 内“致谢”入口；**0.1.1 的旧 APK 仍缺 PR #1 修复**，保留作历史。`dist/` 里是 debug 证书签名的交付包（见“安装”），不是正式商店发布包；不要公开分发这些 debug 签名产物。
+- APK 构建于 2026-12-30 18:53（含 1.0.0 的修复与致谢界面）；release 99,670 字节、debug 149,936 字节、mock 150,788 字节；`mock-target` APK 构建于 2026-12-21 18:55、155,656 字节（该模块本轮未改动）。如果你要核对产物，请以 `dist/SHA256SUMS.txt` 和实际构建时间为准，或直接按本仓库源码重新构建。
 
 离线协议自测（不需要蓝牙或设备）：
 
@@ -472,6 +474,16 @@ LICENSE                        MIT License（本工程代码与文档）
 
 ---
 
+## 1.0.0 更新记录（2026-12-30）
+
+- **版本**：`versionName 1.0.0` / `versionCode 3`；直接作为 Latest 正式 Release 发布（未发 0.1.2 预发布）。
+- **Android 修复**：合入 PR #1 的 Android 部分——F-1 尝试记录写盘失败时 fail-closed、Mock 构建禁止正式 PSM `0x0082`（并统一默认 PSM 为 `0x0081`）、写盘失败/异常路径告警、相关自测补强。
+- **App 内致谢**：主界面底部新增“致谢 · 感谢提供测试设备的各路同行 →”入口，弹窗列出两套实机验证设备、三个上游研究仓库、独立静态复核、macOS 原生版贡献者/PR #1，并附上“不绕过密码锁/激活锁、不支持收费解锁”的声明。
+- **安全文案**：Android 主界面/确认框改为“不能用于绕过密码锁或激活锁；不支持、不参与任何收费解锁或物主锁绕过服务”，并更新为已有 2 例实机成功（0.1.0 / 0.1.1）。
+- **验证**：`ProtocolSelfTest` 124/124；`:app:assembleDebug`、`:app:assembleRelease`、`:app:assembleMock`、`:app:lintDebug` 成功（lint 0 errors，1 warning）；**1.0.0 未单独真机重测**；macOS 原生版仍未实机验证。
+
+---
+
 ## 0.1.1 更新记录（2026-12-23）
 
 - **F-1 跨进程尝试记录**：新增 `state/AttemptRecord.java` 与 `MainActivity` 横幅/弹窗。点下“发送抹除命令”时先落盘 `IN_PROGRESS` 记录（`commit()`），`finishErase` 更新为 `SUCCESS/FAILURE/UNKNOWN/NOT_SENT`；重开 App 后除 `NOT_SENT` 外锁定新的扫描/配对/抹除，需在横幅弹窗显式“已确认设备状态，解锁”（仅本次运行有效）。解锁后、非锁定状态下可“清除记录”。
@@ -482,4 +494,4 @@ LICENSE                        MIT License（本工程代码与文档）
 
 ---
 
-最后更新：2026-12-26（0.1.0 与 0.1.1 各有一例实机成功、擦除完成且版本保留；两版均为正式 Release，0.1.1 为 Latest；新增 macOS 原生版，离线自测 161/161、App 自检 22/22（Mock 24/24）通过，已修复 F-1 写盘失败 fail-closed、Mock 0x0082 隔离、连接阶段取消/超时、L2CAPStream 竞态与存储权限/文案；CoreBluetooth 传输与真实设备路径尚未实机验证；公开仓库，MIT 许可，欢迎 fork / 提 PR）。版本与上游状态可能变化；涉及设备操作前请以你眼前的屏幕和最新文档为准。
+最后更新：2026-12-30（**Android 1.0.0 正式发布并设为 Latest**：合入 PR #1 修复、App 内致谢、安全文案与 Mock 默认 PSM 对齐；离线自测 124/124，构建/lint 通过；1.0.0 未单独真机重测。0.1.0 / 0.1.1 共 2 例实机成功；macOS 原生版仍为 0.1.1-experimental、未实机验证。公开仓库，MIT 许可，欢迎 fork / 提 PR）。版本与上游状态可能变化；涉及设备操作前请以你眼前的屏幕和最新文档为准。

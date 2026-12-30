@@ -13,8 +13,8 @@ android {
         // 34 keeps the platform's normal (non-edge-to-edge) insets on Android 15
         // while still compiling against the current SDK. The app is sideload-only.
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.1.1-experimental"
+        versionCode = 3
+        versionName = "1.0.0"
     }
 
     buildFeatures {

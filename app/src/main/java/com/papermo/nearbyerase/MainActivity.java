@@ -150,7 +150,7 @@ public final class MainActivity extends Activity {
     private boolean configReauditPending;
     private volatile int operationToken;
     /** Production/debug always use 0x82; only the mock build can change this. */
-    private volatile int targetPsm = NearbySession.PSM;
+    private volatile int targetPsm = BuildConfig.MOCK_BUILD ? 0x81 : NearbySession.PSM;
     private TextView mockBanner;
 
     /** Last attempt loaded from the previous process; blocks new scans until acknowledged. */
@@ -260,6 +260,7 @@ public final class MainActivity extends Activity {
         eraseButton.setOnClickListener(v -> confirmErase());
         disconnectButton.setOnClickListener(v -> cancelOrDisconnect());
         findViewById(R.id.copyLogButton).setOnClickListener(v -> copyLog());
+        findViewById(R.id.thanksButton).setOnClickListener(v -> showAcknowledgementsDialog());
         if (attemptBanner != null) attemptBanner.setOnClickListener(v -> showAttemptDialog());
     }
 
@@ -1596,6 +1597,32 @@ public final class MainActivity extends Activity {
         };
         if (Looper.myLooper() == Looper.getMainLooper()) append.run();
         else mainHandler.post(append);
+    }
+
+    private void showAcknowledgementsDialog() {
+        String message = "感谢为本项目提供测试设备的各路同行！！！\n\n"
+                + "实机验证：\n"
+                + "• Android 15 · Redmi Note 12 Turbo（23049RAD8C，OS 3.0.5.0VMRCNXM）→ iPhone 16 Pro（iOS 27.3）\n"
+                + "• Android 12 · Sharp AQUOS sense4 lite（SH-RM15）→ iPhone 15 Pro（iOS 26.0.1）\n\n"
+                + "上游研究：\n"
+                + "• dreampiggy/nearby-recovery-eacs\n"
+                + "• rhcp011235/erase-tool\n"
+                + "• MchinaMd57764/version-safe-erase\n\n"
+                + "也感谢独立静态复核、macOS 原生版贡献者与 PR #1、所有 fork、issue、PR 和脱敏测试报告。\n\n"
+                + "本项目只适用于已进入“附近恢复 / 两台设备靠近”界面的自有设备；不能用于绕过密码锁或激活锁，也不是解锁或收费解锁工具。";
+        TextView body = new TextView(this);
+        body.setText(message);
+        body.setTextColor(COLOR_TEXT_MAIN);
+        body.setTextSize(12.5f);
+        body.setLineSpacing(dp(3), 1f);
+        body.setPadding(dp(22), dp(8), dp(22), dp(4));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(body);
+        new AlertDialog.Builder(this)
+                .setTitle("致谢 · Thanks")
+                .setView(scroll)
+                .setPositiveButton("关闭", null)
+                .show();
     }
 
     private void copyLog() {
